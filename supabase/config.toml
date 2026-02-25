@@ -1,0 +1,22 @@
+project_id = "nsopdxazbjcopajcylwq"
+
+[functions.send-approval-email]
+verify_jwt = true
+
+[functions.send-order-notification]
+verify_jwt = true
+
+[functions.send-registration-notification]
+verify_jwt = false
+
+[functions.logmicro-sync]
+verify_jwt = false
+
+[functions.admin-reset-password]
+verify_jwt = true
+
+[functions.ai-sales-assistant]
+verify_jwt = true
+
+[functions.ai-insights-data]
+verify_jwt = true

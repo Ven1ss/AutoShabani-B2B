@@ -1,0 +1,372 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useNavigate } from 'react-router-dom';
+import Header from '@/components/Header';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Package, Download, ChevronDown, ChevronUp, FileSpreadsheet } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import * as XLSX from 'xlsx';
+
+const Orders = () => {
+  const { user, loading: authLoading } = useAuth();
+  const { t } = useLanguage();
+  const navigate = useNavigate();
+  const [expandedOrders, setExpandedOrders] = useState<Set<string>>(new Set());
+
+  const { data: orders = [], isLoading, error: queryError } = useQuery({
+    queryKey: ['orders', user?.id],
+    queryFn: async () => {
+      if (!user?.id) {
+        throw new Error('User not authenticated');
+      }
+      const { data, error } = await supabase
+        .from('orders')
+        .select(`
+          *,
+          order_items (
+            quantity,
+            price,
+            products (name, code, brand, cross_reference_1, oem_number)
+          )
+        `)
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+      if (error) {
+        console.error('Orders query error:', error);
+        throw error;
+      }
+      return data || [];
+    },
+    enabled: !!user && !!user.id,
+    retry: 1,
+  });
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigate('/auth');
+    }
+  }, [authLoading, user, navigate]);
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-secondary">
+        <Header />
+        <div className="container mx-auto px-3 py-4">
+          <div className="text-center py-8">{t('common.loading')}</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    // Wait for navigation to complete
+    return (
+      <div className="min-h-screen bg-secondary">
+        <Header />
+        <div className="container mx-auto px-3 py-4">
+          <div className="text-center py-8">{t('common.loading')}</div>
+        </div>
+      </div>
+    );
+  }
+
+  const toggleExpand = (orderId: string) => {
+    setExpandedOrders(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(orderId)) {
+        newSet.delete(orderId);
+      } else {
+        newSet.add(orderId);
+      }
+      return newSet;
+    });
+  };
+
+  const getStatusBadge = (status: string) => {
+    const styles: Record<string, string> = {
+      pending: 'bg-yellow-500 hover:bg-yellow-600',
+      completed: 'bg-green-500 hover:bg-green-600',
+      cancelled: 'bg-red-500 hover:bg-red-600',
+    };
+    return (
+      <Badge className={styles[status] || 'bg-muted'}>
+        {t(`orders.${status}`)}
+      </Badge>
+    );
+  };
+
+  const downloadOrderPDF = (order: any) => {
+    const items = (order.order_items || []).map((item: any) => ({
+      code: item.products?.code || 'N/A',
+      name: item.products?.name || 'Product not available',
+      crossRef: item.products?.cross_reference_1 || '-',
+      brand: item.products?.brand || 'N/A',
+      quantity: item.quantity,
+      price: parseFloat(item.price),
+      total: item.quantity * parseFloat(item.price),
+    }));
+
+    const doc = new jsPDF();
+    
+    // Header
+    doc.setFontSize(18);
+    doc.setTextColor(0, 102, 204);
+    doc.text('AUTO SHABANI', 14, 20);
+    doc.setFontSize(10);
+    doc.setTextColor(102, 102, 102);
+    doc.text('Auto Parts & Accessories', 14, 26);
+    
+    // Invoice info
+    doc.setFontSize(14);
+    doc.setTextColor(0, 102, 204);
+    doc.text('INVOICE', doc.internal.pageSize.getWidth() - 14, 20, { align: 'right' });
+    doc.setFontSize(10);
+    doc.setTextColor(102, 102, 102);
+    doc.text(`#${order.id.slice(0, 8).toUpperCase()}`, doc.internal.pageSize.getWidth() - 14, 26, { align: 'right' });
+    doc.text(new Date(order.created_at).toLocaleDateString('en-GB'), doc.internal.pageSize.getWidth() - 14, 32, { align: 'right' });
+    
+    // Order details
+    let yPos = 45;
+    doc.setFontSize(10);
+    doc.setTextColor(0, 102, 204);
+    doc.text('ORDER DETAILS', 14, yPos);
+    yPos += 7;
+    doc.setFontSize(9);
+    doc.setTextColor(51, 51, 51);
+    doc.text(`Status: ${order.status.toUpperCase()}`, 14, yPos);
+    yPos += 5;
+    doc.text(`Payment: ${order.payment_method === 'cash' ? 'Cash on Delivery' : 'Bank Transfer'}`, 14, yPos);
+    if (order.comment) {
+      yPos += 5;
+      doc.text(`Note: ${order.comment}`, 14, yPos);
+    }
+    
+    // Table
+    yPos += 10;
+    const tableData = items.map((item: any) => [
+      item.code,
+      item.name,
+      item.crossRef,
+      item.brand,
+      item.quantity.toString(),
+      `€${item.price.toFixed(2)}`,
+      `€${item.total.toFixed(2)}`
+    ]);
+    
+    autoTable(doc, {
+      startY: yPos,
+      head: [['Code', 'Product', 'Cross-Ref', 'Brand', 'Qty', 'Price', 'Total']],
+      body: tableData,
+      theme: 'striped',
+      headStyles: { fillColor: [0, 102, 204], textColor: 255, fontStyle: 'bold' },
+      styles: { fontSize: 8 },
+      columnStyles: {
+        4: { halign: 'right' },
+        5: { halign: 'right' },
+        6: { halign: 'right' }
+      },
+      foot: [[
+        { content: 'TOTAL:', colSpan: 6, styles: { halign: 'right', fontStyle: 'bold' } },
+        { content: `€${parseFloat(order.total_amount).toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }
+      ]],
+      footStyles: { fillColor: [240, 247, 255], textColor: [0, 102, 204], fontStyle: 'bold' }
+    });
+    
+    // Footer
+    const finalY = (doc as any).lastAutoTable.finalY || yPos + 50;
+    doc.setFontSize(8);
+    doc.setTextColor(153, 153, 153);
+    doc.text('Thank you for your business! • AUTO SHABANI', doc.internal.pageSize.getWidth() / 2, finalY + 10, { align: 'center' });
+    
+    // Save PDF
+    doc.save(`Order_${order.id.slice(0, 8)}_${new Date(order.created_at).toISOString().split('T')[0]}.pdf`);
+  };
+
+  const downloadOrderExcel = (order: any) => {
+    // Create workbook
+    const wb = XLSX.utils.book_new();
+    
+    // Order summary sheet
+    const summaryData = [
+      ['AUTO SHABANI - Order Invoice'],
+      [],
+      ['Order ID', order.id.slice(0, 8).toUpperCase()],
+      ['Date', new Date(order.created_at).toLocaleDateString('en-GB')],
+      ['Status', order.status.toUpperCase()],
+      ['Payment Method', order.payment_method === 'cash' ? 'Cash on Delivery' : 'Bank Transfer'],
+      ...(order.comment ? [['Note', order.comment]] : []),
+      [],
+      ['Items:']
+    ];
+    const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'Order Summary');
+    
+    // Items sheet - match PDF format exactly with OE Number added after Cross-Ref
+    // Column order: Code, Product, Cross-Ref, OE Number, Brand, Qty, Price, Total
+    const headerRow = [['Code', 'Product', 'Cross-Ref', 'OE Number', 'Brand', 'Qty', 'Price', 'Total']];
+    const itemRows = (order.order_items || []).map((item: any) => [
+      item.products?.code || 'N/A',
+      item.products?.name || 'Product not available',
+      item.products?.cross_reference_1 || '-',
+      item.products?.oem_number || '-',
+      item.products?.brand || 'N/A',
+      item.quantity,
+      parseFloat(item.price),
+      item.quantity * parseFloat(item.price)
+    ]);
+    
+    // Add total row
+    const totalRow = [
+      '', '', '', '', '', '', 'TOTAL:', parseFloat(order.total_amount)
+    ];
+    
+    // Combine header, items, and total row
+    const itemsData = [...headerRow, ...itemRows, totalRow];
+    const wsItems = XLSX.utils.aoa_to_sheet(itemsData);
+    
+    XLSX.utils.book_append_sheet(wb, wsItems, 'Order Items');
+    
+    // Save file
+    XLSX.writeFile(wb, `Order_${order.id.slice(0, 8)}_${new Date(order.created_at).toISOString().split('T')[0]}.xlsx`);
+  };
+
+  return (
+    <div className="min-h-screen bg-secondary">
+      <Header />
+      <div className="container mx-auto px-3 py-4">
+        <h1 className="text-xl sm:text-2xl font-bold mb-4">{t('orders.title')}</h1>
+
+        {queryError ? (
+          <Card className="shadow-card">
+            <CardContent className="py-12 text-center">
+              <Package className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+              <p className="text-lg text-destructive mb-2">Error loading orders</p>
+              <p className="text-sm text-muted-foreground mb-4">
+                {queryError instanceof Error ? queryError.message : 'Unknown error occurred'}
+              </p>
+              <Button onClick={() => window.location.reload()}>
+                Retry
+              </Button>
+            </CardContent>
+          </Card>
+        ) : isLoading ? (
+          <div className="text-center py-8">{t('common.loading')}</div>
+        ) : orders.length === 0 ? (
+          <Card className="shadow-card">
+            <CardContent className="py-12 text-center">
+              <Package className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+              <p className="text-lg text-muted-foreground">{t('orders.noOrders')}</p>
+              <Button className="mt-4" onClick={() => navigate('/search')}>
+                {t('orders.startShopping')}
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {orders.map((order: any) => (
+              <Card key={order.id} className="shadow-card overflow-hidden">
+                <Collapsible open={expandedOrders.has(order.id)}>
+                  {/* Order Header - Always Visible */}
+                  <CollapsibleTrigger 
+                    className="w-full p-3 flex items-center justify-between hover:bg-muted/50 transition-colors"
+                    onClick={() => toggleExpand(order.id)}
+                  >
+                    <div className="flex-1 text-left">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="font-semibold text-sm">#{order.id.slice(0, 8)}</span>
+                        {getStatusBadge(order.status)}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(order.created_at).toLocaleDateString()} • {order.order_items?.length || 0} items
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-lg font-bold text-primary">
+                        €{parseFloat(order.total_amount).toFixed(2)}
+                      </span>
+                      {expandedOrders.has(order.id) ? (
+                        <ChevronUp className="h-5 w-5 text-muted-foreground" />
+                      ) : (
+                        <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                      )}
+                    </div>
+                  </CollapsibleTrigger>
+
+                  {/* Order Details - Collapsible */}
+                  <CollapsibleContent>
+                    <CardContent className="pt-0 pb-3 px-3 border-t">
+                      {/* Order Items */}
+                      <div className="space-y-2 mt-3">
+                        {order.order_items?.map((item: any, idx: number) => (
+                          <div key={idx} className="flex justify-between items-start text-sm p-2 bg-muted/50 rounded">
+                            <div className="flex-1">
+                              <p className="font-medium line-clamp-1">
+                                {item.products?.name || 'Product not available'}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {item.products?.code || 'N/A'} • {item.products?.brand || 'N/A'}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="font-medium">x{item.quantity}</p>
+                              <p className="text-primary font-bold">
+                                €{(item.price * item.quantity).toFixed(2)}
+                              </p>
+                            </div>
+                          </div>
+                        )) || <p className="text-sm text-muted-foreground">No items found</p>}
+                      </div>
+
+                      {/* Order Meta */}
+                      <div className="mt-3 text-xs text-muted-foreground space-y-1">
+                        <p>{t('orders.payment')}: {order.payment_method === 'cash' ? t('orders.cashOnDelivery') : t('orders.bankTransfer')}</p>
+                        {order.comment && <p>{t('orders.comment')}: {order.comment}</p>}
+                      </div>
+
+                      {/* Download Buttons */}
+                      <div className="flex gap-2 mt-3">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            downloadOrderPDF(order);
+                          }}
+                          className="flex-1 h-9"
+                        >
+                          <Download className="h-4 w-4 mr-2" />
+                          {t('orders.downloadPDF')}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            downloadOrderExcel(order);
+                          }}
+                          className="flex-1 h-9"
+                        >
+                          <FileSpreadsheet className="h-4 w-4 mr-2" />
+                          {t('orders.downloadExcel')}
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </CollapsibleContent>
+                </Collapsible>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default Orders;

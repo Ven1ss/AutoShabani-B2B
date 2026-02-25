@@ -1,0 +1,1259 @@
+import { useState, useMemo, useEffect } from 'react';
+import * as React from 'react';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useToast } from '@/hooks/use-toast';
+import Header from '@/components/Header';
+import CartTotal from '@/components/CartTotal';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Search as SearchIcon, Package, X, Filter, List, Grid, Plus, Minus, ShoppingCart, Eye, EyeOff, Maximize2, Copy, Check, ChevronsUpDown, Heart, GitCompare } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { ProductSkeletonList, ProductSkeletonGrid } from '@/components/ui/skeleton-card';
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from '@/components/ui/pagination';
+import { ProductQuickView } from '@/components/ProductQuickView';
+import ProductComparison from '@/components/ProductComparison';
+import { getImageUrlWithFilename } from '@/lib/utils';
+import { getConsent, getStoredPreferences, setStoredPreferences } from '@/lib/cookies';
+import { useCookieConsent } from '@/contexts/CookieConsentContext';
+import heroImage from '@/assets/hero-auto-parts.jpg';
+
+const Search = () => {
+  const { user, isApproved, loading: authLoading, isAdmin } = useAuth();
+  const { t } = useLanguage();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [searchInput, setSearchInput] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedBrand, setSelectedBrand] = useState('all');
+  const [priceSort, setPriceSort] = useState<'lowest' | 'highest'>(() => {
+    const prefs = getStoredPreferences();
+    return getConsent() === 'all' && (prefs?.priceSort === 'lowest' || prefs?.priceSort === 'highest') ? prefs.priceSort : 'lowest';
+  });
+  const [hasSearched, setHasSearched] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>(() => {
+    const prefs = getStoredPreferences();
+    return getConsent() === 'all' && (prefs?.viewMode === 'list' || prefs?.viewMode === 'grid') ? prefs.viewMode : 'list';
+  });
+  const [showOutOfStock, setShowOutOfStock] = useState(() => {
+    const prefs = getStoredPreferences();
+    if (getConsent() === 'all' && prefs && typeof prefs.showOutOfStock === 'boolean') return prefs.showOutOfStock;
+    return true;
+  });
+  const { allowPreferences } = useCookieConsent();
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [brandOpen, setBrandOpen] = useState(false);
+  const [showHero, setShowHero] = useState(() => {
+    // Check if this is an initial load or manual refresh (not navigation)
+    const navigationEntry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
+    const navigationType = navigationEntry?.type;
+    
+    // Show hero on:
+    // 1. Manual browser refresh (type === 'reload')
+    // 2. Initial page load (type === 'navigate' and no navigation flag set)
+    const isReload = navigationType === 'reload';
+    const isInitialLoad = navigationType === 'navigate' && !sessionStorage.getItem('search_page_visited');
+    
+    if (isReload) {
+      // On reload, clear the flag so hero shows again
+      sessionStorage.removeItem('search_page_visited');
+      return true;
+    }
+    
+    if (isInitialLoad) {
+      // Mark that we've visited the search page in this session
+      sessionStorage.setItem('search_page_visited', 'true');
+      return true;
+    }
+    
+    // Don't show hero on navigation (coming from another page)
+    return false;
+  });
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [copiedOem, setCopiedOem] = useState<string | null>(null);
+  const [copiedRef, setCopiedRef] = useState<string | null>(null);
+  const [hidePrices, setHidePrices] = useState(() => {
+    return localStorage.getItem('admin_hide_prices') === 'true';
+  });
+  const [quickViewProduct, setQuickViewProduct] = useState<any>(null);
+  const [comparisonProducts, setComparisonProducts] = useState<any[]>([]);
+  const [comparisonOpen, setComparisonOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage] = useState(20);
+  const queryClient = useQueryClient();
+
+  // Persist price visibility state
+  useEffect(() => {
+    localStorage.setItem('admin_hide_prices', hidePrices.toString());
+  }, [hidePrices]);
+
+  // Persist UI preferences to cookies when user has accepted non-essential cookies
+  useEffect(() => {
+    if (allowPreferences) {
+      setStoredPreferences({
+        ...getStoredPreferences(),
+        viewMode,
+        showOutOfStock,
+        priceSort,
+      });
+    }
+  }, [allowPreferences, viewMode, showOutOfStock, priceSort]);
+
+  const getQuantity = (productId: string) => quantities[productId] || 1;
+  
+  const updateQuantity = (productId: string, delta: number, maxStock: number) => {
+    setQuantities(prev => ({
+      ...prev,
+      [productId]: Math.max(1, Math.min(maxStock, (prev[productId] || 1) + delta))
+    }));
+  };
+
+  const setQuantity = (productId: string, value: number, maxStock: number) => {
+    setQuantities(prev => ({
+      ...prev,
+      [productId]: Math.max(1, Math.min(maxStock, value))
+    }));
+  };
+
+  const { data: products = [], isLoading } = useQuery({
+    queryKey: ['products', searchTerm],
+    queryFn: async () => {
+      if (searchTerm) {
+        // Use secure search function that hides purchase_price from non-admins
+        const { data, error } = await supabase
+          .rpc('search_products_secure', { search_term: searchTerm });
+        
+        if (error) throw error;
+        return data || [];
+      } else {
+        // Use secure function that hides purchase_price from non-admins
+        const { data, error } = await supabase
+          .rpc('get_all_products_secure');
+
+        if (error) throw error;
+        return data || [];
+      }
+    },
+    enabled: !!user && isApproved,
+  });
+
+  // Fetch user's favorites
+  const { data: favorites = [] } = useQuery({
+    queryKey: ['favorites', user?.id],
+    queryFn: async () => {
+      if (!user?.id) return [];
+      const { data, error } = await supabase
+        .from('favorites')
+        .select('product_id')
+        .eq('user_id', user.id);
+      if (error) throw error;
+      return data.map((f: any) => f.product_id);
+    },
+    enabled: !!user && isApproved,
+  });
+
+  const favoriteSet = new Set(favorites);
+
+  // Toggle favorite mutation
+  const toggleFavorite = useMutation({
+    mutationFn: async (productId: string) => {
+      if (!user?.id) throw new Error('Not authenticated');
+      const isFavorite = favoriteSet.has(productId);
+      
+      if (isFavorite) {
+        const { error } = await supabase
+          .from('favorites')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('product_id', productId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from('favorites')
+          .insert({ user_id: user.id, product_id: productId });
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['favorites'] });
+      toast({ 
+        title: favoriteSet.has(quickViewProduct?.id || '') 
+          ? (t('favorites.removed') || 'Removed from favorites')
+          : (t('favorites.added') || 'Added to favorites')
+      });
+    },
+    onError: (error: any) => {
+      toast({ 
+        variant: 'destructive',
+        title: t('common.error') || 'Error',
+        description: error.message 
+      });
+    },
+  });
+
+  // Derive available categories and brands from current products (search results)
+  const availableCategories = useMemo(() => {
+    const categories = [...new Set(products.map(p => p.category).filter(Boolean))];
+    return categories as string[];
+  }, [products]);
+
+  const availableBrands = useMemo(() => {
+    const brands = [...new Set(products.map(p => p.brand).filter(Boolean))];
+    return brands as string[];
+  }, [products]);
+
+  // Filter products by selected category, brand, and stock status, then sort by price
+  const filteredProducts = useMemo(() => {
+    let result = [...products];
+    if (selectedCategory !== 'all') {
+      result = result.filter(p => p.category === selectedCategory);
+    }
+    if (selectedBrand !== 'all') {
+      result = result.filter(p => p.brand === selectedBrand);
+    }
+    // Filter by stock status
+    if (!showOutOfStock) {
+      result = result.filter(p => p.stock_quantity > 0);
+    }
+    // Sort by price based on selected sort order
+    return result.sort((a, b) => {
+      if (priceSort === 'lowest') {
+        return a.price - b.price;
+      } else {
+        return b.price - a.price;
+      }
+    });
+  }, [products, selectedCategory, selectedBrand, priceSort, showOutOfStock]);
+
+  // Pagination
+  const totalPages = Math.ceil((filteredProducts?.length || 0) / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedProducts = (filteredProducts || []).slice(startIndex, endIndex);
+
+  // Reset to page 1 when filters change
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedCategory, selectedBrand, priceSort, showOutOfStock, searchTerm]);
+
+  // Reset filters when they become invalid after search
+  React.useEffect(() => {
+    if (selectedCategory !== 'all' && !availableCategories.includes(selectedCategory)) {
+      setSelectedCategory('all');
+    }
+    if (selectedBrand !== 'all' && !availableBrands.includes(selectedBrand)) {
+      setSelectedBrand('all');
+    }
+  }, [availableCategories, availableBrands, selectedCategory, selectedBrand]);
+
+  const addToCart = useMutation({
+    mutationFn: async (params: { productId: string; quantity: number; stockQuantity: number }) => {
+      const { productId, quantity, stockQuantity } = params;
+      if (!user || !isApproved) throw new Error('Unauthorized');
+      
+      if (quantity > stockQuantity) {
+        throw new Error(`Only ${stockQuantity} items available in stock`);
+      }
+
+      const { error } = await supabase
+        .from('cart_items')
+        .upsert(
+          { user_id: user.id, product_id: productId, quantity },
+          { onConflict: 'user_id,product_id' }
+        );
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['cartData'] });
+      toast({ title: t('message.addedToCart') });
+    },
+    onError: (error) => {
+      toast({ 
+        title: 'Error', 
+        description: error.message,
+        variant: 'destructive' 
+      });
+    },
+  });
+
+  const resetFilters = () => {
+    setSelectedCategory('all');
+    setSelectedBrand('all');
+    setPriceSort('lowest');
+    setShowOutOfStock(true);
+    setSearchInput('');
+    setSearchTerm('');
+    setHasSearched(false);
+    setShowHero(false); // Hide hero when resetting filters
+    setFiltersOpen(false);
+  };
+
+  const copyToClipboard = async (text: string, type: 'code' | 'oem' | 'ref') => {
+    // Try modern Clipboard API first
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        if (type === 'code') setCopiedCode(text);
+        else if (type === 'oem') setCopiedOem(text);
+        else if (type === 'ref') setCopiedRef(text);
+        
+        toast({
+          title: t('common.copied'),
+          description: type === 'code' ? `${t('products.code')}: ${text}` : 
+                       type === 'oem' ? `OEM: ${text}` : 
+                       `Ref: ${text}`,
+        });
+        
+        setTimeout(() => {
+          if (type === 'code') setCopiedCode(null);
+          else if (type === 'oem') setCopiedOem(null);
+          else if (type === 'ref') setCopiedRef(null);
+        }, 2000);
+        return;
+      } catch (error) {
+        console.warn('Clipboard API failed, trying fallback:', error);
+      }
+    }
+
+    // Fallback for iOS and older browsers
+    try {
+      // Create a temporary textarea element
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-999999px';
+      textarea.style.top = '-999999px';
+      document.body.appendChild(textarea);
+      
+      // Select and copy
+      textarea.focus();
+      textarea.select();
+      
+      // For iOS
+      if (navigator.userAgent.match(/ipad|iphone/i)) {
+        const range = document.createRange();
+        range.selectNodeContents(textarea);
+        const selection = window.getSelection();
+        if (selection) {
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+        textarea.setSelectionRange(0, 999999);
+      }
+      
+      const successful = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      
+      if (successful) {
+        if (type === 'code') setCopiedCode(text);
+        else if (type === 'oem') setCopiedOem(text);
+        else if (type === 'ref') setCopiedRef(text);
+        
+        toast({
+          title: t('common.copied'),
+          description: type === 'code' ? `${t('products.code')}: ${text}` : 
+                       type === 'oem' ? `OEM: ${text}` : 
+                       `Ref: ${text}`,
+        });
+        
+        setTimeout(() => {
+          if (type === 'code') setCopiedCode(null);
+          else if (type === 'oem') setCopiedOem(null);
+          else if (type === 'ref') setCopiedRef(null);
+        }, 2000);
+      } else {
+        throw new Error('execCommand failed');
+      }
+    } catch (error) {
+      console.error('Failed to copy:', error);
+      toast({
+        variant: 'destructive',
+        title: t('common.error'),
+        description: t('common.copyFailed'),
+      });
+    }
+  };
+
+  const copyProductCode = async (code: string) => {
+    await copyToClipboard(code, 'code');
+  };
+
+  const copyOemNumber = async (oem: string) => {
+    await copyToClipboard(oem, 'oem');
+  };
+
+  const copyCrossReference = async (ref: string) => {
+    await copyToClipboard(ref, 'ref');
+  };
+
+  const toggleComparison = (product: any) => {
+    setComparisonProducts(prev => {
+      const exists = prev.find(p => p.id === product.id);
+      if (exists) {
+        return prev.filter(p => p.id !== product.id);
+      } else if (prev.length < 4) {
+        return [...prev, product];
+      } else {
+        toast({
+          variant: 'destructive',
+          title: t('comparison.maxReached') || 'Maximum reached',
+          description: t('comparison.maxProducts') || 'You can compare up to 4 products at once',
+        });
+        return prev;
+      }
+    });
+  };
+
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  React.useEffect(() => {
+    if (!authLoading && !user) {
+      navigate('/auth');
+    } else if (!authLoading && user && !isApproved) {
+      navigate('/pending');
+    }
+  }, [user, isApproved, authLoading, navigate]);
+
+  // Handle logo click reset (when reset param is present)
+  React.useEffect(() => {
+    if (searchParams.get('reset')) {
+      // Reset all search state without showing hero
+      setSearchInput('');
+      setSearchTerm('');
+      setSelectedCategory('all');
+      setSelectedBrand('all');
+      setPriceSort('lowest');
+      setShowOutOfStock(true);
+      setHasSearched(false);
+      setShowHero(false);
+      // Remove the reset param from URL
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  if (authLoading) {
+    return <div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>;
+  }
+
+  if (!user || !isApproved) {
+    return null;
+  }
+
+  const handleSearch = () => {
+    setSearchTerm(searchInput);
+    setHasSearched(true);
+    setShowHero(false); // Hide hero when user searches
+    // Reset filters when doing a new search (but keep price sort)
+    setSelectedCategory('all');
+    setSelectedBrand('all');
+  };
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      handleSearch();
+    }
+  };
+
+  const showCategoryFilter = availableCategories.length > 0;
+  const showBrandFilter = availableBrands.length > 0;
+  const hasActiveFilters = selectedCategory !== 'all' || selectedBrand !== 'all' || priceSort !== 'lowest';
+  const showFilters = (showCategoryFilter || showBrandFilter);
+
+  const FilterContent = () => (
+    <div className="space-y-4">
+      {showCategoryFilter && (
+        <div>
+          <h3 className="font-bold mb-2 text-sm">{t('filters.byCategory')}</h3>
+          <Popover open={categoryOpen} onOpenChange={setCategoryOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                role="combobox"
+                aria-expanded={categoryOpen}
+                className="w-full justify-between h-10"
+              >
+                {selectedCategory === 'all'
+                  ? `${t('filters.allCategories')} (${availableCategories.length})`
+                  : selectedCategory}
+                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-[200px] p-0" align="start" side="bottom">
+              <Command>
+                <CommandInput placeholder={t('filters.searchCategory') || 'Search category...'} />
+                <CommandList>
+                  <CommandEmpty>{t('filters.noCategoryFound') || 'No category found.'}</CommandEmpty>
+                  <CommandGroup>
+                    <CommandItem
+                      value="all"
+                      onSelect={() => {
+                        setSelectedCategory('all');
+                        setCategoryOpen(false);
+                      }}
+                    >
+                      <Check
+                        className={`mr-2 h-4 w-4 ${selectedCategory === 'all' ? 'opacity-100' : 'opacity-0'}`}
+                      />
+                      {t('filters.allCategories')} ({availableCategories.length})
+                    </CommandItem>
+                    {availableCategories.map((category: string) => (
+                      <CommandItem
+                        key={category}
+                        value={category}
+                        onSelect={() => {
+                          setSelectedCategory(category);
+                          setCategoryOpen(false);
+                        }}
+                      >
+                        <Check
+                          className={`mr-2 h-4 w-4 ${selectedCategory === category ? 'opacity-100' : 'opacity-0'}`}
+                        />
+                        {category}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
+        </div>
+      )}
+
+      {showBrandFilter && (
+        <div>
+          <h3 className="font-bold mb-2 text-sm">{t('filters.byBrand')}</h3>
+          <Popover open={brandOpen} onOpenChange={setBrandOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                role="combobox"
+                aria-expanded={brandOpen}
+                className="w-full justify-between h-10"
+              >
+                {selectedBrand === 'all'
+                  ? `${t('filters.allBrands')} (${availableBrands.length})`
+                  : selectedBrand}
+                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-[200px] p-0" align="start" side="bottom">
+              <Command>
+                <CommandInput placeholder={t('filters.searchBrand') || 'Search brand...'} />
+                <CommandList>
+                  <CommandEmpty>{t('filters.noBrandFound') || 'No brand found.'}</CommandEmpty>
+                  <CommandGroup>
+                    <CommandItem
+                      value="all"
+                      onSelect={() => {
+                        setSelectedBrand('all');
+                        setBrandOpen(false);
+                      }}
+                    >
+                      <Check
+                        className={`mr-2 h-4 w-4 ${selectedBrand === 'all' ? 'opacity-100' : 'opacity-0'}`}
+                      />
+                      {t('filters.allBrands')} ({availableBrands.length})
+                    </CommandItem>
+                    {availableBrands.map((brand: string) => (
+                      <CommandItem
+                        key={brand}
+                        value={brand}
+                        onSelect={() => {
+                          setSelectedBrand(brand);
+                          setBrandOpen(false);
+                        }}
+                      >
+                        <Check
+                          className={`mr-2 h-4 w-4 ${selectedBrand === brand ? 'opacity-100' : 'opacity-0'}`}
+                        />
+                        {brand}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
+        </div>
+      )}
+
+      {products.length > 0 && (
+        <div>
+          <h3 className="font-bold mb-2 text-sm">{t('filters.sortByPrice')}</h3>
+          <Select value={priceSort} onValueChange={(value) => setPriceSort(value as 'lowest' | 'highest')}>
+            <SelectTrigger className="h-10">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="lowest">{t('filters.priceLowestToHighest')}</SelectItem>
+              <SelectItem value="highest">{t('filters.priceHighestToLowest')}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      <Button 
+        variant="outline" 
+        className="w-full" 
+        onClick={resetFilters}
+      >
+        <X className="h-4 w-4 mr-2" />
+        {t('filters.reset')}
+      </Button>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-secondary">
+      <Header />
+      
+      {showHero && (
+        <div className="relative h-40 sm:h-56 md:h-80 overflow-hidden">
+          <div 
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: `url(${heroImage})` }}
+          />
+          <div className="absolute inset-0 bg-gradient-hero" />
+          <div className="relative container mx-auto px-4 h-full flex flex-col justify-center items-center text-center">
+            <h1 className="text-xl sm:text-3xl md:text-5xl font-bold text-white mb-2">{t('hero.title')}</h1>
+            <p className="text-sm sm:text-base md:text-xl text-white/90">{t('hero.subtitle')}</p>
+          </div>
+        </div>
+      )}
+
+      <div className="container mx-auto px-3 py-4">
+        {/* Search Bar - Mobile Optimized */}
+        <div className="max-w-4xl mx-auto mb-4">
+          <div className="flex gap-2">
+            <Input
+              placeholder={t('products.searchPlaceholder')}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              onKeyPress={handleKeyPress}
+              className="h-12 text-base flex-1"
+            />
+            <Button onClick={handleSearch} className="h-12 px-4 sm:px-6">
+              <SearchIcon className="h-5 w-5" />
+              <span className="hidden sm:inline ml-2">{t('nav.search')}</span>
+            </Button>
+          </div>
+
+          {/* View Toggle & Filter Controls */}
+          <div className="flex justify-between items-center mt-3">
+            <div className="flex items-center gap-2">
+              <p className="text-sm text-muted-foreground">
+                {filteredProducts.length} {t('products.products')}
+              </p>
+              <ToggleGroup type="single" value={viewMode} onValueChange={(v) => v && setViewMode(v as 'list' | 'grid')}>
+                <ToggleGroupItem value="list" aria-label="List view" className="h-8 w-8 p-0">
+                  <List className="h-4 w-4" />
+                </ToggleGroupItem>
+                <ToggleGroupItem value="grid" aria-label="Grid view" className="h-8 w-8 p-0">
+                  <Grid className="h-4 w-4" />
+                </ToggleGroupItem>
+              </ToggleGroup>
+              
+              {/* Stock Status Toggle */}
+              <div className="flex items-center gap-2 px-2">
+                <Switch
+                  id="show-out-of-stock"
+                  checked={showOutOfStock}
+                  onCheckedChange={setShowOutOfStock}
+                />
+                <Label 
+                  htmlFor="show-out-of-stock" 
+                  className="text-xs text-muted-foreground cursor-pointer whitespace-nowrap"
+                >
+                  {t('filters.showOutOfStock')}
+                </Label>
+              </div>
+              
+              {/* Admin Price Visibility Toggle */}
+              {isAdmin && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 px-2"
+                  onClick={() => setHidePrices(!hidePrices)}
+                  title={hidePrices ? 'Show prices' : 'Hide prices'}
+                >
+                  {hidePrices ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </Button>
+              )}
+            </div>
+
+            {/* Mobile Filter Button */}
+            {showFilters && (
+              <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="outline" size="sm" className="relative lg:hidden">
+                    <Filter className="h-4 w-4 mr-2" />
+                    {t('filters.title')}
+                    {hasActiveFilters && (
+                      <span className="absolute -top-1 -right-1 h-3 w-3 bg-primary rounded-full" />
+                    )}
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="bottom" className="h-auto max-h-[80vh]">
+                <SheetHeader>
+                  <SheetTitle>{t('filters.title')}</SheetTitle>
+                  </SheetHeader>
+                  <div className="mt-4">
+                    <FilterContent />
+                  </div>
+                </SheetContent>
+              </Sheet>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-col lg:flex-row gap-4">
+          {/* Desktop Filters Sidebar */}
+          {showFilters && (
+            <aside className="hidden lg:block w-64 flex-shrink-0">
+              <Card className="shadow-card sticky top-20">
+                <CardContent className="pt-6">
+                  <FilterContent />
+                </CardContent>
+              </Card>
+            </aside>
+          )}
+
+          {/* Products */}
+          <div className="flex-1">
+            {isLoading ? (
+              viewMode === 'list' ? <ProductSkeletonList count={6} /> : <ProductSkeletonGrid count={8} />
+            ) : filteredProducts.length === 0 ? (
+              <div className="text-center py-12">
+                <Package className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+                <p className="text-xl text-muted-foreground">{t('products.noProducts')}</p>
+              </div>
+            ) : viewMode === 'list' ? (
+              /* List View - Larger cards with better text wrapping */
+              <div className="space-y-3">
+                {filteredProducts.map((product) => (
+                  <Card key={product.id} className="shadow-card hover:shadow-elevated transition-shadow group">
+                    <div className="flex flex-row items-stretch">
+                      {/* Image - Larger */}
+                      <div 
+                        className="w-24 h-24 sm:w-32 sm:h-32 flex-shrink-0 bg-muted flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity relative"
+                        onClick={() => setQuickViewProduct(product)}
+                      >
+                        {product.image_url ? (
+                          <img 
+                            src={getImageUrlWithFilename(product.image_url, product.code, product.brand)} 
+                            alt={product.name}
+                            data-filename={`autoshabani+${product.code}+${product.brand}`}
+                            className="w-full h-full object-contain" 
+                          />
+                        ) : (
+                          <Package className="h-10 w-10 text-muted-foreground/30" />
+                        )}
+                        {/* Quick View Overlay */}
+                        <div className="absolute inset-0 bg-foreground/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <Maximize2 className="h-6 w-6 text-white" />
+                        </div>
+                      </div>
+
+                      {/* Product Info - With proper wrapping */}
+                      <div className="flex-1 p-3 sm:p-4 min-w-0 overflow-hidden">
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <h3 className="font-bold text-sm sm:text-base break-words whitespace-normal flex-1">{product.name}</h3>
+                          <div className="flex items-center gap-1 flex-shrink-0">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className={`h-6 w-6 ${favoriteSet.has(product.id) ? 'text-red-500 hover:text-red-600' : 'text-muted-foreground hover:text-foreground'}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleFavorite.mutate(product.id);
+                              }}
+                              title={favoriteSet.has(product.id) ? (t('favorites.remove') || 'Remove from favorites') : (t('favorites.add') || 'Add to favorites')}
+                            >
+                              <Heart className={`h-3 w-3 ${favoriteSet.has(product.id) ? 'fill-current' : ''}`} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className={`h-6 w-6 ${comparisonProducts.find(p => p.id === product.id) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleComparison(product);
+                              }}
+                              title={comparisonProducts.find(p => p.id === product.id) ? (t('comparison.remove') || 'Remove from comparison') : (t('comparison.add') || 'Add to comparison')}
+                            >
+                              <GitCompare className={`h-3 w-3 ${comparisonProducts.find(p => p.id === product.id) ? 'fill-current' : ''}`} />
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 mt-1">
+                          <p className="text-xs sm:text-sm text-muted-foreground font-semibold">
+                            <span className="text-blue-900">{product.code}</span> • <span className="text-blue-900">{product.brand}</span>
+                          </p>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              copyProductCode(product.code);
+                            }}
+                            title={t('products.copyCode')}
+                          >
+                            {copiedCode === product.code ? (
+                              <Check className="h-3 w-3 text-green-500" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                          </Button>
+                        </div>
+                        {product.oem_number && (
+                          <div className="flex items-center gap-1 mt-1">
+                            <p className="text-xs text-muted-foreground break-words font-semibold">OEM: <span className="text-blue-900">{product.oem_number}</span></p>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-5 w-5 text-muted-foreground hover:text-foreground flex-shrink-0"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                copyOemNumber(product.oem_number);
+                              }}
+                              title="Copy OEM"
+                            >
+                              {copiedOem === product.oem_number ? (
+                                <Check className="h-3 w-3 text-green-500" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </Button>
+                          </div>
+                        )}
+                        {product.cross_reference_1 && (
+                          <div className="flex items-center gap-1 mt-1">
+                            <p className="text-xs text-muted-foreground break-words font-semibold">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-5 w-5 text-muted-foreground hover:text-foreground flex-shrink-0"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                copyCrossReference(product.cross_reference_1);
+                              }}
+                              title="Copy Reference"
+                            >
+                              {copiedRef === product.cross_reference_1 ? (
+                                <Check className="h-3 w-3 text-green-500" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </Button>
+                          </div>
+                        )}
+                        {/* Stock Badge */}
+                        {isAdmin ? (
+                          <Badge variant={product.stock_quantity > 0 ? 'default' : 'destructive'} className="text-xs mt-2">
+                            {product.stock_quantity > 0 ? `${t('products.inStock')} (${product.stock_quantity})` : t('products.outOfStock')}
+                          </Badge>
+                        ) : (
+                          <Badge 
+                            className={`text-xs mt-2 ${
+                              product.stock_quantity > 1 ? 'bg-green-500 hover:bg-green-600' : 
+                              product.stock_quantity === 1 ? 'bg-yellow-500 hover:bg-yellow-600' : 
+                              'bg-red-500 hover:bg-red-600'
+                            }`}
+                          >
+                            {product.stock_quantity > 0 ? t('products.inStock') : t('products.outOfStock')}
+                          </Badge>
+                        )}
+                      </div>
+
+                      {/* Price & Actions - Right side */}
+                      <div className="flex flex-col items-center justify-center p-3 sm:p-4 border-l bg-muted/30 min-w-[100px] sm:min-w-[120px]">
+                        {/* Prices */}
+                        {!hidePrices && (
+                          <div className="text-center mb-2">
+                            <p className="text-lg sm:text-xl font-bold text-primary">€{product.price.toFixed(2)}</p>
+                            {isAdmin && product.purchase_price && (
+                              <p className="text-xs text-muted-foreground">Buy: €{product.purchase_price.toFixed(2)}</p>
+                            )}
+                          </div>
+                        )}
+                        {hidePrices && isAdmin && (
+                          <p className="text-sm text-muted-foreground mb-2">{t('common.pricesHidden')}</p>
+                        )}
+                        
+                        {/* Quantity Controls */}
+                        <div className="flex items-center gap-1 mb-2">
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => updateQuantity(product.id, -1, product.stock_quantity)}
+                            disabled={getQuantity(product.id) <= 1}
+                          >
+                            <Minus className="h-3 w-3" />
+                          </Button>
+                          <Input
+                            type="number"
+                            min="1"
+                            max={product.stock_quantity}
+                            value={getQuantity(product.id)}
+                            onChange={(e) => setQuantity(product.id, parseInt(e.target.value) || 1, product.stock_quantity)}
+                            className="w-10 text-center h-7 text-sm p-0"
+                          />
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => updateQuantity(product.id, 1, product.stock_quantity)}
+                            disabled={getQuantity(product.id) >= product.stock_quantity}
+                          >
+                            <Plus className="h-3 w-3" />
+                          </Button>
+                        </div>
+
+                        {/* Add to Cart */}
+                        <Button
+                          size="sm"
+                          className="w-full h-8 text-xs"
+                          onClick={() => {
+                            addToCart.mutate({ productId: product.id, quantity: getQuantity(product.id), stockQuantity: product.stock_quantity });
+                            setQuantity(product.id, 1, product.stock_quantity);
+                          }}
+                          disabled={product.stock_quantity === 0 || addToCart.isPending}
+                        >
+                          <ShoppingCart className="h-3 w-3 mr-1" />
+                          {t('common.add')}
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              /* Grid View */
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {paginatedProducts.map((product) => (
+                  <Card key={product.id} className="shadow-card hover:shadow-elevated transition-shadow overflow-hidden group">
+                    {/* Image */}
+                    <div 
+                      className="aspect-square bg-muted flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity relative"
+                      onClick={() => setQuickViewProduct(product)}
+                    >
+                      {product.image_url ? (
+                        <img 
+                          src={getImageUrlWithFilename(product.image_url, product.code, product.brand)} 
+                          alt={product.name}
+                          data-filename={`autoshabani+${product.code}+${product.brand}`}
+                          className="w-full h-full object-contain" 
+                        />
+                      ) : (
+                        <Package className="h-12 w-12 text-muted-foreground/30" />
+                      )}
+                      {/* Quick View Overlay */}
+                      <div className="absolute inset-0 bg-foreground/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <Maximize2 className="h-8 w-8 text-white" />
+                      </div>
+                    </div>
+
+                    <CardContent className="p-3">
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <h3 className="font-bold text-sm line-clamp-2 flex-1">{product.name}</h3>
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={`h-5 w-5 ${favoriteSet.has(product.id) ? 'text-red-500 hover:text-red-600' : 'text-muted-foreground hover:text-foreground'}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleFavorite.mutate(product.id);
+                            }}
+                            title={favoriteSet.has(product.id) ? (t('favorites.remove') || 'Remove from favorites') : (t('favorites.add') || 'Add to favorites')}
+                          >
+                            <Heart className={`h-3 w-3 ${favoriteSet.has(product.id) ? 'fill-current' : ''}`} />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={`h-5 w-5 ${comparisonProducts.find(p => p.id === product.id) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleComparison(product);
+                            }}
+                            title={comparisonProducts.find(p => p.id === product.id) ? (t('comparison.remove') || 'Remove from comparison') : (t('comparison.add') || 'Add to comparison')}
+                          >
+                            <GitCompare className={`h-3 w-3 ${comparisonProducts.find(p => p.id === product.id) ? 'fill-current' : ''}`} />
+                          </Button>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <p className="text-xs text-muted-foreground flex-1 font-semibold">
+                          <span className="text-blue-900">{product.code}</span> • <span className="text-blue-900">{product.brand}</span>
+                        </p>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-5 w-5 text-muted-foreground hover:text-foreground flex-shrink-0"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            copyProductCode(product.code);
+                          }}
+                          title={t('products.copyCode')}
+                        >
+                          {copiedCode === product.code ? (
+                            <Check className="h-3 w-3 text-green-500" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                        </Button>
+                      </div>
+                      {product.oem_number && (
+                        <div className="flex items-center gap-1 mb-1">
+                          <p className="text-xs text-muted-foreground truncate flex-1 font-semibold">OEM: <span className="text-blue-900">{product.oem_number}</span></p>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-5 w-5 text-muted-foreground hover:text-foreground flex-shrink-0"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              copyOemNumber(product.oem_number);
+                            }}
+                            title="Copy OEM"
+                          >
+                            {copiedOem === product.oem_number ? (
+                              <Check className="h-3 w-3 text-green-500" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                          </Button>
+                        </div>
+                      )}
+                      {product.cross_reference_1 && (
+                        <div className="flex items-center gap-1 mb-1">
+                          <p className="text-xs text-muted-foreground truncate flex-1 font-semibold">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-5 w-5 text-muted-foreground hover:text-foreground flex-shrink-0"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              copyCrossReference(product.cross_reference_1);
+                            }}
+                            title="Copy Reference"
+                          >
+                            {copiedRef === product.cross_reference_1 ? (
+                              <Check className="h-3 w-3 text-green-500" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                          </Button>
+                        </div>
+                      )}
+                      
+                      {/* Stock Badge */}
+                      {isAdmin ? (
+                        <Badge variant={product.stock_quantity > 0 ? 'default' : 'destructive'} className="text-xs mb-2">
+                          {product.stock_quantity > 0 ? `${t('products.inStock')} (${product.stock_quantity})` : t('products.outOfStock')}
+                        </Badge>
+                      ) : (
+                        <Badge 
+                          className={`text-xs mb-2 ${
+                            product.stock_quantity > 1 ? 'bg-green-500 hover:bg-green-600' : 
+                            product.stock_quantity === 1 ? 'bg-yellow-500 hover:bg-yellow-600' : 
+                            'bg-red-500 hover:bg-red-600'
+                          }`}
+                        >
+                          {product.stock_quantity > 0 ? t('products.inStock') : t('products.outOfStock')}
+                        </Badge>
+                      )}
+
+                      {/* Prices */}
+                      {!hidePrices && (
+                        <div className="mb-2">
+                          <p className="text-lg font-bold text-primary">€{product.price.toFixed(2)}</p>
+                          {isAdmin && product.purchase_price && (
+                            <p className="text-xs text-muted-foreground">Buy: €{product.purchase_price.toFixed(2)}</p>
+                          )}
+                        </div>
+                      )}
+                      {hidePrices && isAdmin && (
+                        <p className="text-sm text-muted-foreground mb-2">{t('common.pricesHidden')}</p>
+                      )}
+                      
+                      {/* Quantity Controls */}
+                      <div className="flex items-center gap-1 mb-2">
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => updateQuantity(product.id, -1, product.stock_quantity)}
+                          disabled={getQuantity(product.id) <= 1}
+                        >
+                          <Minus className="h-3 w-3" />
+                        </Button>
+                        <Input
+                          type="number"
+                          min="1"
+                          max={product.stock_quantity}
+                          value={getQuantity(product.id)}
+                          onChange={(e) => setQuantity(product.id, parseInt(e.target.value) || 1, product.stock_quantity)}
+                          className="flex-1 text-center h-7 text-xs"
+                        />
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => updateQuantity(product.id, 1, product.stock_quantity)}
+                          disabled={getQuantity(product.id) >= product.stock_quantity}
+                        >
+                          <Plus className="h-3 w-3" />
+                        </Button>
+                      </div>
+
+                      {/* Add to Cart */}
+                      <Button
+                        size="sm"
+                        className="w-full h-8"
+                        onClick={() => {
+                          addToCart.mutate({ productId: product.id, quantity: getQuantity(product.id), stockQuantity: product.stock_quantity });
+                          setQuantity(product.id, 1, product.stock_quantity);
+                        }}
+                        disabled={product.stock_quantity === 0 || addToCart.isPending}
+                      >
+                        <ShoppingCart className="h-3 w-3 mr-1" />
+                        {t('products.addToCart')}
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="mt-6 flex justify-center">
+                <Pagination>
+                  <PaginationContent>
+                    <PaginationItem>
+                      <PaginationPrevious 
+                        onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                        className={currentPage === 1 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                      />
+                    </PaginationItem>
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNum: number;
+                      if (totalPages <= 5) {
+                        pageNum = i + 1;
+                      } else if (currentPage <= 3) {
+                        pageNum = i + 1;
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i;
+                      } else {
+                        pageNum = currentPage - 2 + i;
+                      }
+                      return (
+                        <PaginationItem key={pageNum}>
+                          <PaginationLink
+                            onClick={() => setCurrentPage(pageNum)}
+                            isActive={currentPage === pageNum}
+                            className="cursor-pointer"
+                          >
+                            {pageNum}
+                          </PaginationLink>
+                        </PaginationItem>
+                      );
+                    })}
+                    <PaginationItem>
+                      <PaginationNext 
+                        onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                        className={currentPage === totalPages ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Cart Total Bar */}
+      <CartTotal />
+
+      {/* Quick View Modal */}
+      <ProductQuickView
+        product={quickViewProduct}
+        open={!!quickViewProduct}
+        onOpenChange={(open) => !open && setQuickViewProduct(null)}
+        onAddToCart={(productId, quantity, stockQuantity) => {
+          addToCart.mutate({ productId, quantity, stockQuantity });
+        }}
+        isAdmin={isAdmin}
+        hidePrices={hidePrices}
+      />
+
+      {/* Image Preview Dialog */}
+      <Dialog open={!!selectedImage} onOpenChange={() => setSelectedImage(null)}>
+        <DialogContent className="max-w-4xl">
+          {selectedImage && selectedImage !== 'no-image' ? (
+            <img 
+              src={selectedImage} 
+              alt="Product full size"
+              className="w-full h-auto rounded-lg"
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center w-full h-64 bg-muted rounded-lg">
+              <Package className="h-24 w-24 text-muted-foreground/30 mb-3" />
+              <span className="text-muted-foreground/50">{t('common.noImageAvailable')}</span>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Product Comparison Modal */}
+      <ProductComparison
+        products={comparisonProducts}
+        open={comparisonOpen}
+        onOpenChange={setComparisonOpen}
+        onRemove={(productId) => {
+          setComparisonProducts(prev => prev.filter(p => p.id !== productId));
+        }}
+      />
+
+      {/* Comparison Floating Button */}
+      {comparisonProducts.length > 0 && (
+        <div className="fixed bottom-20 right-4 z-50 lg:bottom-4">
+          <Button
+            size="lg"
+            className="rounded-full shadow-lg h-14 w-14 relative"
+            onClick={() => setComparisonOpen(true)}
+          >
+            <GitCompare className="h-5 w-5" />
+            <Badge className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs">
+              {comparisonProducts.length}
+            </Badge>
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default Search;
