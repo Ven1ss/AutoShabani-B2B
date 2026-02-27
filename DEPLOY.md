@@ -4,7 +4,14 @@ Follow these steps to deploy your Vite + React app so it’s accessible on the i
 
 ---
 
-## 1. Get your code on GitHub
+## 1. Local setup (env vars)
+
+- Copy `.env.example` to `.env` and fill in your Supabase URL and anon key (or use the existing `.env` if already set).
+- Get values from: [Supabase Dashboard](https://supabase.com/dashboard) → your project → **Settings** → **API** (Project URL + anon public key).
+
+---
+
+## 2. Get your code on GitHub
 
 1. Open [github.com](https://github.com) and sign in.
 2. Click **New repository**. Name it (e.g. `auto-shabani-b2b`), leave other options default, then **Create repository**.
@@ -19,7 +26,25 @@ Follow these steps to deploy your Vite + React app so it’s accessible on the i
 
 ---
 
-## 2. Deploy on Render (Web Service)
+## 3. Deploy on Vercel (recommended)
+
+
+1. Go to [vercel.com](https://vercel.com) and sign in (e.g. with GitHub).
+2. **New** → **Project** → import your GitHub repo (e.g. `Ven1ss/AutoShabani-B2B`).
+3. **Application Preset:** leave as **Vite**. **Root Directory:** `./`.
+4. **Environment Variables** (expand and add **before** deploying):
+   - `VITE_SUPABASE_URL` = your Supabase project URL
+   - `VITE_SUPABASE_PUBLISHABLE_KEY` = your Supabase anon/public key  
+   (Same values as in your local `.env`. Add to Production and optionally Preview.)
+5. **Build and Output:** leave defaults (Build: `npm run build`, Output: `dist`).
+6. Click **Deploy**. The site will be at `your-project.vercel.app`.
+7. **SPA routing:** `vercel.json` is already in the repo so routes like `/signup` work; no extra config needed.
+
+If the build fails with exit code 1, check the build log on Vercel and ensure both env vars are set, then **Redeploy**.
+
+---
+
+## 4. Deploy on Render (Web Service)
 
 Your project already has a `start` script and `serve` for Render.
 
@@ -48,7 +73,7 @@ Your project already has a `start` script and `serve` for Render.
 
 ---
 
-## 3. If you used Static Site on Render instead
+## 5. If you used Static Site on Render instead
 
 If you created a **Static Site** (not Web Service):
 
@@ -62,7 +87,7 @@ If you created a **Static Site** (not Web Service):
 
 ---
 
-## 4. After you’re live
+## 6. After you’re live
 
 - **Updates:** Push to `main` (or your connected branch); Render will redeploy automatically if auto-deploy is on.
 - **Supabase:** Your Supabase project is already in the cloud; the app just needs the URL and anon key in Render’s environment variables.
@@ -70,7 +95,7 @@ If you created a **Static Site** (not Web Service):
 
 ---
 
-## 5. Quick checklist
+## 7. Quick checklist
 
 - [ ] Code pushed to GitHub
 - [ ] Render Web Service created and connected to the repo
