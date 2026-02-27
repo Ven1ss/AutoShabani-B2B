@@ -1,0 +1,13 @@
+# Render Blueprint - deploy this repo as a Web Service
+# Dashboard: New → Blueprint → connect repo → Render will use this file
+services:
+  - type: web
+    runtime: node
+    name: auto-shabani-b2b
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false
