@@ -18,8 +18,9 @@ import {
 } from '@/components/ui/sheet';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import logo from '@/assets/logo.png';
 import { useState } from 'react';
+
+const LOGO_URL = '/logo.png?v=2';
 
 const Header = () => {
   const navigate = useNavigate();
@@ -147,7 +148,7 @@ const Header = () => {
             className="flex items-center gap-2 md:gap-3 cursor-pointer hover:opacity-80 transition-opacity" 
             onClick={handleLogoClick}
           >
-            <img src={logo} alt="Auto Shabani Logo" className="h-8 w-8 md:h-12 md:w-12" />
+            <img src={LOGO_URL} alt="Auto Shabani Logo" className="h-8 w-8 md:h-12 md:w-12" />
             <h1 className="text-lg md:text-2xl font-ethnocentric font-bold text-foreground tracking-wider" style={{ fontFamily: "'Ethnocentric', 'Arial Black', 'Arial Bold', 'Impact', sans-serif" }}>AUTO SHABANI</h1>
           </div>
 

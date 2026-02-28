@@ -11,7 +11,14 @@ Follow these steps to deploy your Vite + React app so it’s accessible on the i
 
 ---
 
-## 2. Get your code on GitHub
+## 2. Sync your Cursor changes to GitHub
+
+- **One command:** From the project folder run `npm run sync-git`. This stages all changes, commits (if any), and pushes to GitHub. `.env` is not committed (it’s in `.gitignore`).
+- **Auto-push after every commit:** Run once: `npm run install-push-hook`. After that, every time you commit (from Cursor or terminal), it will automatically push to GitHub.
+
+---
+
+## 3. Get your code on GitHub
 
 1. Open [github.com](https://github.com) and sign in.
 2. Click **New repository**. Name it (e.g. `auto-shabani-b2b`), leave other options default, then **Create repository**.
@@ -26,7 +33,7 @@ Follow these steps to deploy your Vite + React app so it’s accessible on the i
 
 ---
 
-## 3. Deploy on Vercel (recommended)
+## 4. Deploy on Vercel (recommended)
 
 
 1. Go to [vercel.com](https://vercel.com) and sign in (e.g. with GitHub).
@@ -44,7 +51,7 @@ If the build fails with exit code 1, check the build log on Vercel and ensure bo
 
 ---
 
-## 4. Deploy on Render (Web Service)
+## 5. Deploy on Render (Web Service)
 
 Your project already has a `start` script and `serve` for Render.
 
@@ -73,7 +80,7 @@ Your project already has a `start` script and `serve` for Render.
 
 ---
 
-## 5. If you used Static Site on Render instead
+## 6. If you used Static Site on Render instead
 
 If you created a **Static Site** (not Web Service):
 
@@ -87,7 +94,7 @@ If you created a **Static Site** (not Web Service):
 
 ---
 
-## 6. After you’re live
+## 7. After you’re live
 
 - **Updates:** Push to `main` (or your connected branch); Render will redeploy automatically if auto-deploy is on.
 - **Supabase:** Your Supabase project is already in the cloud; the app just needs the URL and anon key in Render’s environment variables.
@@ -95,7 +102,7 @@ If you created a **Static Site** (not Web Service):
 
 ---
 
-## 7. Quick checklist
+## 8. Quick checklist
 
 - [ ] Code pushed to GitHub
 - [ ] Render Web Service created and connected to the repo

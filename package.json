@@ -9,7 +9,9 @@
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview",
-    "start": "serve -s dist -l ${PORT:-3000}"
+    "start": "serve -s dist -l ${PORT:-3000}",
+    "sync-git": "node scripts/sync-git.mjs",
+    "install-push-hook": "node scripts/install-push-hook.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
