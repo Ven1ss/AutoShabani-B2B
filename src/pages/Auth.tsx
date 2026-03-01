@@ -65,10 +65,10 @@ const signupSchema = z.object({
   password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
   confirmPassword: z.string().min(6, { message: 'Please confirm your password' }),
   companyName: z.string().min(1, { message: 'Company name is required' }).max(200),
-  fullName: z.string().min(1, { message: 'Full name is required' }).max(200),
+  fullName: z.string().max(200).optional(),
   phone: phoneValidation,
   address: z.string().min(1, { message: 'Address is required' }).max(500),
-  fiscalNumber: z.string().min(1, { message: 'Fiscal number is required' }).max(50),
+  fiscalNumber: z.string().max(50).optional(),
   isVatRegistered: z.boolean(),
   vatNumber: z.string().max(50).optional(),
   comment: z.string().max(1000).optional(),
@@ -176,10 +176,10 @@ const Auth = () => {
         options: {
           data: {
             company_name: validatedData.companyName,
-            full_name: validatedData.fullName,
+            full_name: validatedData.fullName ?? '',
             phone: normalizedPhone,
             address: validatedData.address,
-            fiscal_number: validatedData.fiscalNumber,
+            fiscal_number: validatedData.fiscalNumber ?? '',
             is_vat_registered: validatedData.isVatRegistered,
             vat_number: validatedData.vatNumber || '',
             comment: validatedData.comment || '',
@@ -319,12 +319,12 @@ const Auth = () => {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="fullName">{t('auth.fullName')}</Label>
+                    <Label htmlFor="fullName">{t('auth.fullName')} (optional)</Label>
                     <Input
                       id="fullName"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      required
+                      placeholder={t('auth.fullName')}
                     />
                   </div>
                 </>
@@ -379,12 +379,12 @@ const Auth = () => {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="fiscalNumber">{t('auth.fiscalNumber')}</Label>
+                    <Label htmlFor="fiscalNumber">{t('auth.fiscalNumber')} (optional)</Label>
                     <Input
                       id="fiscalNumber"
                       value={fiscalNumber}
                       onChange={(e) => setFiscalNumber(e.target.value)}
-                      required
+                      placeholder={t('auth.fiscalNumber')}
                     />
                   </div>
                   <div className="flex items-center space-x-2">

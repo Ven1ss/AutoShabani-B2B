@@ -79,6 +79,7 @@ const ProductComparison = ({ products, open, onOpenChange, onRemove }: ProductCo
                             src={getImageUrlWithFilename(product.image_url, product.code, product.brand)}
                             alt={product.name}
                             className="w-24 h-24 mx-auto object-contain mb-2"
+                            loading="lazy"
                           />
                         ) : (
                           <Package className="w-24 h-24 mx-auto text-muted-foreground/30 mb-2" />

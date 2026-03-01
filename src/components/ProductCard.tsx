@@ -57,6 +57,7 @@ const ProductCard = ({ product, isAdmin, onAddToCart, onImageClick, isAddingToCa
               alt={product.name}
               data-filename={`autoshabani+${product.code}+${product.brand}`}
               className="w-full h-full object-contain"
+              loading="lazy"
             />
           ) : (
             <div className="flex flex-col items-center justify-center">

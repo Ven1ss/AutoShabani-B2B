@@ -146,6 +146,7 @@ const Favorites = () => {
                           src={getImageUrlWithFilename(product.image_url, product.code, product.brand)} 
                           alt={product.name}
                           className="w-full h-full object-contain"
+                          loading="lazy"
                         />
                       ) : (
                         <Package className="h-12 w-12 text-muted-foreground/30" />

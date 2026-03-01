@@ -149,7 +149,7 @@ const Header = () => {
             onClick={handleLogoClick}
           >
             <img src={LOGO_URL} alt="Auto Shabani Logo" className="h-8 w-8 md:h-12 md:w-12" />
-            <h1 className="text-lg md:text-2xl font-ethnocentric font-bold text-foreground tracking-wider" style={{ fontFamily: "'Ethnocentric', 'Arial Black', 'Arial Bold', 'Impact', sans-serif" }}>AUTO SHABANI</h1>
+            <h1 className="text-lg md:text-2xl font-ethnocentric font-bold text-foreground tracking-wider" style={{ fontFamily: "'Ethnocentric Rg', 'Arial Black', 'Arial Bold', 'Impact', sans-serif" }}>AUTO SHABANI</h1>
           </div>
 
           {/* Desktop Navigation */}

@@ -102,6 +102,7 @@ export function ProductQuickView({
                 alt={product.name}
                 data-filename={`autoshabani+${product.code}+${product.brand}`}
                 className="w-full h-full object-contain"
+                loading="lazy"
               />
             ) : (
               <Package className="h-24 w-24 text-muted-foreground/30" />

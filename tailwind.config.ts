@@ -14,7 +14,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        ethnocentric: ['Ethnocentric', 'Arial Black', 'Arial Bold', 'Impact', 'sans-serif'],
+        ethnocentric: ['Ethnocentric Rg', 'Arial Black', 'Arial Bold', 'Impact', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",

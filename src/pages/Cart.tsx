@@ -323,6 +323,7 @@ const Cart = () => {
                             alt={item.products.name}
                             data-filename={`autoshabani+${item.products.code}+${item.products.brand}`}
                             className="w-full h-full object-contain"
+                            loading="lazy"
                           />
                         ) : (
                           <Package className="h-8 w-8 text-muted-foreground/30" />

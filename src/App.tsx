@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -9,18 +10,31 @@ import { CookieConsentProvider } from "@/contexts/CookieConsentContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
 import BottomNav from "@/components/BottomNav";
-import Auth from "./pages/Auth";
-import SearchPage from "./pages/SearchPage";
-import Cart from "./pages/Cart";
-import Orders from "./pages/Orders";
-import Profile from "./pages/Profile";
-import Favorites from "./pages/Favorites";
-import Admin from "./pages/Admin";
-import PendingApproval from "./pages/PendingApproval";
-import Install from "./pages/Install";
-import NotFound from "./pages/NotFound";
 
-const queryClient = new QueryClient();
+const Auth = lazy(() => import("./pages/Auth"));
+const SearchPage = lazy(() => import("./pages/SearchPage"));
+const Cart = lazy(() => import("./pages/Cart"));
+const Orders = lazy(() => import("./pages/Orders"));
+const Profile = lazy(() => import("./pages/Profile"));
+const Favorites = lazy(() => import("./pages/Favorites"));
+const Admin = lazy(() => import("./pages/Admin"));
+const PendingApproval = lazy(() => import("./pages/PendingApproval"));
+const Install = lazy(() => import("./pages/Install"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 60 * 1000,
+    },
+  },
+});
+
+const PageLoader = () => (
+  <div className="flex min-h-[50vh] items-center justify-center">
+    <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+  </div>
+);
 
 const App = () => (
   <ErrorBoundary>
@@ -33,19 +47,21 @@ const App = () => (
               <Sonner />
               <BrowserRouter>
               <div className="pb-16 lg:pb-0">
-                <Routes>
-                  <Route path="/" element={<Navigate to="/search" replace />} />
-                  <Route path="/auth" element={<Auth />} />
-                  <Route path="/search" element={<SearchPage />} />
-                  <Route path="/cart" element={<Cart />} />
-                  <Route path="/orders" element={<Orders />} />
-                  <Route path="/profile" element={<Profile />} />
-                  <Route path="/favorites" element={<Favorites />} />
-                  <Route path="/admin" element={<Admin />} />
-                  <Route path="/pending" element={<PendingApproval />} />
-                  <Route path="/install" element={<Install />} />
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
+                <Suspense fallback={<PageLoader />}>
+                  <Routes>
+                    <Route path="/" element={<Navigate to="/search" replace />} />
+                    <Route path="/auth" element={<Auth />} />
+                    <Route path="/search" element={<SearchPage />} />
+                    <Route path="/cart" element={<Cart />} />
+                    <Route path="/orders" element={<Orders />} />
+                    <Route path="/profile" element={<Profile />} />
+                    <Route path="/favorites" element={<Favorites />} />
+                    <Route path="/admin" element={<Admin />} />
+                    <Route path="/pending" element={<PendingApproval />} />
+                    <Route path="/install" element={<Install />} />
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </Suspense>
               </div>
               <BottomNav />
             </BrowserRouter>

@@ -762,6 +762,7 @@ const Search = () => {
                             alt={product.name}
                             data-filename={`autoshabani+${product.code}+${product.brand}`}
                             className="w-full h-full object-contain" 
+                            loading="lazy"
                           />
                         ) : (
                           <Package className="h-10 w-10 text-muted-foreground/30" />
@@ -963,6 +964,7 @@ const Search = () => {
                           alt={product.name}
                           data-filename={`autoshabani+${product.code}+${product.brand}`}
                           className="w-full h-full object-contain" 
+                          loading="lazy"
                         />
                       ) : (
                         <Package className="h-12 w-12 text-muted-foreground/30" />

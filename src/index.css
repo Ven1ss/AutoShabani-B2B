@@ -116,23 +116,20 @@ All colors MUST be HSL.
   }
 }
 
-/* Load Ethnocentric font with @font-face for better browser compatibility */
+/* Ethnocentric: use same name as CDN stylesheet (fonts.cdnfonts.com/css/ethnocentric) */
 @font-face {
-  font-family: 'Ethnocentric';
-  src: url('https://fonts.cdnfonts.com/s/16023/ethnocentric%20rg.woff') format('woff'),
-       url('https://fonts.cdnfonts.com/s/16023/ethnocentric%20rg.woff2') format('woff2');
-  font-weight: 400;
+  font-family: 'Ethnocentric Rg';
   font-style: normal;
+  font-weight: 400;
   font-display: swap;
+  src: local('Ethnocentric Rg'), url('https://fonts.cdnfonts.com/s/6220/ethnocentric%20rg.woff') format('woff');
 }
 
-/* Ensure Ethnocentric font is properly loaded and applied */
 .font-ethnocentric {
-  font-family: 'Ethnocentric', 'Arial Black', 'Arial Bold', 'Impact', sans-serif !important;
+  font-family: 'Ethnocentric Rg', 'Arial Black', 'Arial Bold', 'Impact', sans-serif !important;
   font-weight: 400 !important;
   letter-spacing: 0.05em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  font-display: swap;
 }
