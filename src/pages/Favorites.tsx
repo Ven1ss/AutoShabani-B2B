@@ -36,7 +36,7 @@ const Favorites = () => {
       if (error) throw error;
       return data || [];
     },
-    enabled: !!user && isApproved,
+    enabled: !!user,
   });
 
   const removeFavorite = useMutation({

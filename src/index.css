@@ -116,13 +116,13 @@ All colors MUST be HSL.
   }
 }
 
-/* Ethnocentric: use same name as CDN stylesheet (fonts.cdnfonts.com/css/ethnocentric) */
+/* Ethnocentric: self-hosted so it works on live/production (same-origin, no CDN blocking) */
 @font-face {
   font-family: 'Ethnocentric Rg';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: local('Ethnocentric Rg'), url('https://fonts.cdnfonts.com/s/6220/ethnocentric%20rg.woff') format('woff');
+  src: local('Ethnocentric Rg'), url('/fonts/ethnocentric.woff') format('woff');
 }
 
 .font-ethnocentric {

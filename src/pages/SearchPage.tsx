@@ -153,7 +153,7 @@ const Search = () => {
     enabled: !!user && isApproved,
   });
 
-  // Fetch user's favorites
+  // Fetch user's favorites (any logged-in user can have favorites, not gated on isApproved)
   const { data: favorites = [] } = useQuery({
     queryKey: ['favorites', user?.id],
     queryFn: async () => {
@@ -165,7 +165,7 @@ const Search = () => {
       if (error) throw error;
       return data.map((f: any) => f.product_id);
     },
-    enabled: !!user && isApproved,
+    enabled: !!user,
   });
 
   const favoriteSet = new Set(favorites);
