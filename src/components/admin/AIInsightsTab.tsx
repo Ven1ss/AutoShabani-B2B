@@ -32,49 +32,27 @@ export function AIInsightsTab() {
   const { data: insights, isLoading, refetch, isFetching } = useQuery<InsightsData>({
     queryKey: ['aiInsights'],
     queryFn: async () => {
-      const { data: session } = await supabase.auth.getSession();
-      const response = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-insights-data`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${session.session?.access_token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({}),
-        }
-      );
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Failed to fetch insights');
-      }
-      return response.json();
+      const { data, error } = await supabase.functions.invoke('ai-insights-data', {
+        body: {},
+      });
+      if (error) throw new Error(error.message || 'Failed to fetch insights');
+      if (data?.error) throw new Error(typeof data.error === 'string' ? data.error : data.error?.message || 'Failed to fetch insights');
+      return data as InsightsData;
     },
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
   const chatMutation = useMutation({
     mutationFn: async (query: string) => {
-      const { data: session } = await supabase.auth.getSession();
-      const response = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-sales-assistant`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${session.session?.access_token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ query, type: 'chat' }),
-        }
-      );
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'AI query failed');
-      }
-      return response.json();
+      const { data, error } = await supabase.functions.invoke('ai-sales-assistant', {
+        body: { query, type: 'chat' },
+      });
+      if (error) throw new Error(error.message || 'AI query failed');
+      if (data?.error) throw new Error(typeof data.error === 'string' ? data.error : data.error?.message || 'AI query failed');
+      return data as { response: string };
     },
     onSuccess: (data) => {
-      setChatHistory(prev => [...prev, { role: 'assistant', content: data.response }]);
+      setChatHistory(prev => [...prev, { role: 'assistant', content: data?.response ?? '' }]);
     },
     onError: (error: Error) => {
       toast({ variant: 'destructive', title: 'AI Error', description: error.message });
