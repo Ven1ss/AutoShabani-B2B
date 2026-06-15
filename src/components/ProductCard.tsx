@@ -71,7 +71,7 @@ const ProductCard = ({ product, isAdmin, onAddToCart, onImageClick, isAddingToCa
           <div className="flex-1">
             <h3 className="font-bold text-sm sm:text-base line-clamp-2">{product.name}</h3>
             <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
-              <p><span className="font-medium">{product.code}</span> • {product.brand}</p>
+              <p className="font-bold"><span>{product.code}</span> • {product.brand}</p>
               {product.cross_reference_1 && (
                 <p className="truncate">Ref: {product.cross_reference_1}</p>
               )}

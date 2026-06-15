@@ -155,8 +155,8 @@ const Favorites = () => {
 
                     <CardContent className="p-3">
                       <h3 className="font-bold text-sm line-clamp-2 mb-1">{product.name}</h3>
-                      <p className="text-xs text-muted-foreground mb-2">
-                        <span className="font-medium">{product.code}</span> • {product.brand}
+                      <p className="text-xs text-muted-foreground mb-2 font-bold">
+                        <span>{product.code}</span> • {product.brand}
                       </p>
 
                       <Badge 

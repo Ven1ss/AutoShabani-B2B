@@ -542,7 +542,7 @@ const Orders = () => {
                               <p className="font-medium line-clamp-1">
                                 {item.products?.name || 'Product not available'}
                               </p>
-                              <p className="text-xs text-muted-foreground">
+                              <p className="text-xs text-muted-foreground font-bold">
                                 {item.products?.code || 'N/A'} • {item.products?.brand || 'N/A'}
                               </p>
                             </div>

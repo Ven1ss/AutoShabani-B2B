@@ -333,7 +333,7 @@ const Cart = () => {
                       {/* Product Info */}
                       <div className="flex-1 p-3 flex flex-col">
                         <h3 className="font-semibold text-sm line-clamp-1">{item.products.name}</h3>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-muted-foreground font-bold">
                           {item.products.code} • {item.products.brand}
                         </p>
                         <p className="text-sm font-bold text-primary mt-auto">

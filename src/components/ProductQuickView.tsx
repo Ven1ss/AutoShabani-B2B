@@ -113,8 +113,8 @@ export function ProductQuickView({
           <div className="p-4 space-y-4">
           <div>
             <h2 className="text-xl font-bold mb-1">{product.name}</h2>
-            <p className="text-sm text-muted-foreground">
-              <span className="font-medium">{product.code}</span> • {product.brand}
+            <p className="text-sm text-muted-foreground font-bold">
+              <span>{product.code}</span> • {product.brand}
             </p>
           </div>
 

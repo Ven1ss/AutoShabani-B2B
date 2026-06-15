@@ -805,7 +805,7 @@ const Search = () => {
                           </div>
                         </div>
                         <div className="flex items-center gap-2 mt-1">
-                          <p className="text-xs sm:text-sm text-muted-foreground font-semibold">
+                          <p className="text-xs sm:text-sm text-muted-foreground font-bold">
                             <span className="text-blue-900">{product.code}</span> • <span className="text-blue-900">{product.brand}</span>
                           </p>
                           <Button
@@ -1006,7 +1006,7 @@ const Search = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-2 mb-1">
-                        <p className="text-xs text-muted-foreground flex-1 font-semibold">
+                        <p className="text-xs text-muted-foreground flex-1 font-bold">
                           <span className="text-blue-900">{product.code}</span> • <span className="text-blue-900">{product.brand}</span>
                         </p>
                         <Button
