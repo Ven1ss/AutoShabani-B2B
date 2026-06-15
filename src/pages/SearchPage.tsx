@@ -1192,12 +1192,11 @@ const Search = () => {
                 </Pagination>
               </div>
             )}
+
+            <CartTotal />
           </div>
         </div>
       </div>
-
-      {/* Cart Total Bar */}
-      <CartTotal />
 
       {/* Quick View Modal */}
       <ProductQuickView

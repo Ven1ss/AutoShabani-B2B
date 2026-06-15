@@ -41,7 +41,7 @@ const CartTotal = () => {
   if (!user || cartCount === 0) return null;
 
   return (
-    <div className="fixed bottom-16 left-0 right-0 z-40 lg:bottom-0 bg-card border-t shadow-elevated p-3">
+    <div className="bg-card border-t shadow-elevated p-3 mt-6">
       <div className="container mx-auto max-w-4xl flex items-center justify-between">
         <div className="flex items-center gap-3">
           <ShoppingCart className="h-5 w-5 text-primary" />
