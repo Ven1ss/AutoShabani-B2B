@@ -54,6 +54,10 @@ const translations = {
     'auth.enterEmailReset': 'Enter your email to receive a reset link',
     'auth.optionalComments': 'Optional comments for admin',
     'auth.resetLinkSent': 'Password reset link sent to your email',
+    'auth.setNewPassword': 'Set New Password',
+    'auth.enterNewPassword': 'Enter your new password below',
+    'auth.passwordUpdated': 'Password updated successfully',
+    'auth.invalidResetLink': 'This reset link is invalid or has expired. Please request a new one.',
     'auth.yourComment': 'Your comment:',
     
     // Products
@@ -325,6 +329,10 @@ const translations = {
     'auth.enterEmailReset': 'Vendosni emailin për të marrë lidhjen e rivendosjes',
     'auth.optionalComments': 'Komente opsionale për administratorin',
     'auth.resetLinkSent': 'Lidhja e rivendosjes u dërgua në emailin tuaj',
+    'auth.setNewPassword': 'Vendos Fjalëkalimin e Ri',
+    'auth.enterNewPassword': 'Vendosni fjalëkalimin tuaj të ri më poshtë',
+    'auth.passwordUpdated': 'Fjalëkalimi u përditësua me sukses',
+    'auth.invalidResetLink': 'Kjo lidhje rivendosjeje është e pavlefshme ose ka skaduar. Ju lutemi kërkoni një të re.',
     'auth.yourComment': 'Komenti juaj:',
     
     // Products

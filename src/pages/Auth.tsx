@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -91,12 +91,30 @@ const loginSchema = z.object({
   password: z.string().min(1, { message: 'Password is required' }),
 });
 
+const recoveryPasswordSchema = z.object({
+  password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
+  confirmPassword: z.string().min(6, { message: 'Please confirm your password' }),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords don't match",
+  path: ['confirmPassword'],
+});
+
+const isRecoveryUrl = () => {
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  if (hashParams.get('type') === 'recovery') return true;
+  const searchParams = new URLSearchParams(window.location.search);
+  return searchParams.get('type') === 'recovery';
+};
+
 const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
   const [isReset, setIsReset] = useState(false);
+  const [isRecovery, setIsRecovery] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -109,6 +127,21 @@ const Auth = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { t } = useLanguage();
+
+  useEffect(() => {
+    if (isRecoveryUrl()) {
+      setIsRecovery(true);
+    }
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsRecovery(true);
+        setIsReset(false);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -252,6 +285,110 @@ const Auth = () => {
     }
     setLoading(false);
   };
+
+  const handleSetNewPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      recoveryPasswordSchema.parse({ password: newPassword, confirmPassword: confirmNewPassword });
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        toast({
+          variant: 'destructive',
+          title: t('message.validationError'),
+          description: err.errors[0].message,
+        });
+        setLoading(false);
+        return;
+      }
+    }
+
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      toast({
+        variant: 'destructive',
+        title: t('common.error'),
+        description: t('auth.invalidResetLink'),
+      });
+      setIsRecovery(false);
+      setIsReset(true);
+      setLoading(false);
+      return;
+    }
+
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+
+    if (error) {
+      toast({
+        variant: 'destructive',
+        title: t('common.error'),
+        description: error.message || t('auth.invalidResetLink'),
+      });
+    } else {
+      toast({ title: t('auth.passwordUpdated') });
+      setIsRecovery(false);
+      setNewPassword('');
+      setConfirmNewPassword('');
+      window.history.replaceState({}, '', '/auth');
+      navigate('/search');
+    }
+    setLoading(false);
+  };
+
+  if (isRecovery) {
+    return (
+      <>
+        <Header />
+        <div className="min-h-screen flex items-center justify-center bg-secondary p-4 pt-8">
+          <Card className="w-full max-w-md shadow-elevated">
+            <CardHeader>
+              <CardTitle>{t('auth.setNewPassword')}</CardTitle>
+              <CardDescription>{t('auth.enterNewPassword')}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSetNewPassword} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="newPassword">{t('auth.password')}</Label>
+                  <Input
+                    id="newPassword"
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="confirmNewPassword">{t('auth.confirmPassword')}</Label>
+                  <Input
+                    id="confirmNewPassword"
+                    type="password"
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {t('auth.setNewPassword')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full"
+                  onClick={() => {
+                    setIsRecovery(false);
+                    setIsReset(true);
+                  }}
+                >
+                  {t('auth.sendResetLink')}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      </>
+    );
+  }
 
   if (isReset) {
     return (

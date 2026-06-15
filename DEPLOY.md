@@ -94,7 +94,20 @@ If you created a **Static Site** (not Web Service):
 
 ---
 
-## 7. After you’re live
+## 7. Supabase password reset URLs (required)
+
+Forgot-password emails redirect users back to `/auth`. In [Supabase Dashboard](https://supabase.com/dashboard) → your project → **Authentication** → **URL Configuration**:
+
+- **Site URL:** your production URL (e.g. `https://your-app.vercel.app`)
+- **Redirect URLs** (add each line):
+  - `https://your-app.vercel.app/auth`
+  - `http://localhost:8080/auth`
+
+Without `/auth` in Redirect URLs, reset links from email will not work on the live site.
+
+---
+
+## 8. After you’re live
 
 - **Updates:** Push to `main` (or your connected branch); Render will redeploy automatically if auto-deploy is on.
 - **Supabase:** Your Supabase project is already in the cloud; the app just needs the URL and anon key in Render’s environment variables.
@@ -102,9 +115,9 @@ If you created a **Static Site** (not Web Service):
 
 ---
 
-## 8. Quick checklist
+## 9. Quick checklist
 
-- [ ] Code pushed to GitHub
+- [ ] Supabase Redirect URLs include `https://your-domain/auth` and `http://localhost:8080/auth`
 - [ ] Render Web Service created and connected to the repo
 - [ ] Build command: `npm install && npm run build`
 - [ ] Start command: `npm start`
