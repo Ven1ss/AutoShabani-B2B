@@ -24,8 +24,10 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { ProductSkeletonList, ProductSkeletonGrid } from '@/components/ui/skeleton-card';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from '@/components/ui/pagination';
 import { ProductQuickView } from '@/components/ProductQuickView';
+import { InCartBadge, ProductCartButton, inCartCardClass } from '@/components/InCartIndicator';
+import { useCartProductMap } from '@/hooks/useCartProductMap';
 import ProductComparison from '@/components/ProductComparison';
-import { getImageUrlWithFilename } from '@/lib/utils';
+import { getImageUrlWithFilename, cn } from '@/lib/utils';
 import { fetchCatalogProducts, canBrowseCatalog } from '@/lib/products';
 import { getConsent, getStoredPreferences, setStoredPreferences } from '@/lib/cookies';
 import { useCookieConsent } from '@/contexts/CookieConsentContext';
@@ -149,6 +151,9 @@ const Search = () => {
   };
 
   const catalogAccess = canBrowseCatalog(isApproved, isAdmin, isViewer);
+  const { data: cartProductMap = new Map<string, number>() } = useCartProductMap(user?.id);
+
+  const getCartQuantity = (productId: string) => cartProductMap.get(productId) ?? 0;
 
   const { data: products = [], isLoading, isError, error } = useQuery({
     queryKey: ['products', searchTerm, user?.id, isAdmin, isViewer, isApproved],
@@ -301,6 +306,7 @@ const Search = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cartData'] });
+      queryClient.invalidateQueries({ queryKey: ['cartProductMap'] });
       toast({ title: t('message.addedToCart') });
     },
     onError: (error) => {
@@ -767,8 +773,10 @@ const Search = () => {
             ) : viewMode === 'list' ? (
               /* List View - Larger cards with better text wrapping */
               <div className="space-y-3">
-                {paginatedProducts.map((product) => (
-                  <Card key={product.id} className="shadow-card hover:shadow-elevated transition-shadow group">
+                {paginatedProducts.map((product) => {
+                  const cartQty = getCartQuantity(product.id);
+                  return (
+                  <Card key={product.id} className={cn('shadow-card hover:shadow-elevated transition-shadow group', inCartCardClass(cartQty > 0))}>
                     <div className="flex flex-row items-stretch">
                       {/* Image - Larger */}
                       <div 
@@ -786,6 +794,7 @@ const Search = () => {
                         ) : (
                           <Package className="h-10 w-10 text-muted-foreground/30" />
                         )}
+                        {cartQty > 0 && <InCartBadge quantity={cartQty} />}
                         {/* Quick View Overlay */}
                         <div className="absolute inset-0 bg-foreground/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                           <Maximize2 className="h-6 w-6 text-white" />
@@ -950,28 +959,29 @@ const Search = () => {
                         </div>
 
                         {/* Add to Cart */}
-                        <Button
-                          size="sm"
-                          className="w-full h-8 text-xs"
+                        <ProductCartButton
+                          cartQuantity={cartQty}
+                          addLabel={t('common.add')}
+                          isPending={addToCart.isPending}
+                          disabled={product.stock_quantity === 0}
                           onClick={() => {
                             addToCart.mutate({ productId: product.id, quantity: getQuantity(product.id), stockQuantity: product.stock_quantity });
                             setQuantity(product.id, 1, product.stock_quantity);
                           }}
-                          disabled={product.stock_quantity === 0 || addToCart.isPending}
-                        >
-                          <ShoppingCart className="h-3 w-3 mr-1" />
-                          {t('common.add')}
-                        </Button>
+                        />
                       </div>
                     </div>
                   </Card>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               /* Grid View */
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                {paginatedProducts.map((product) => (
-                  <Card key={product.id} className="shadow-card hover:shadow-elevated transition-shadow overflow-hidden group">
+                {paginatedProducts.map((product) => {
+                  const cartQty = getCartQuantity(product.id);
+                  return (
+                  <Card key={product.id} className={cn('shadow-card hover:shadow-elevated transition-shadow overflow-hidden group', inCartCardClass(cartQty > 0))}>
                     {/* Image */}
                     <div 
                       className="aspect-square bg-muted flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity relative"
@@ -988,6 +998,7 @@ const Search = () => {
                       ) : (
                         <Package className="h-12 w-12 text-muted-foreground/30" />
                       )}
+                      {cartQty > 0 && <InCartBadge quantity={cartQty} />}
                       {/* Quick View Overlay */}
                       <div className="absolute inset-0 bg-foreground/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                         <Maximize2 className="h-8 w-8 text-white" />
@@ -1149,21 +1160,20 @@ const Search = () => {
                       </div>
 
                       {/* Add to Cart */}
-                      <Button
-                        size="sm"
-                        className="w-full h-8"
+                      <ProductCartButton
+                        cartQuantity={cartQty}
+                        addLabel={t('products.addToCart')}
+                        isPending={addToCart.isPending}
+                        disabled={product.stock_quantity === 0}
                         onClick={() => {
                           addToCart.mutate({ productId: product.id, quantity: getQuantity(product.id), stockQuantity: product.stock_quantity });
                           setQuantity(product.id, 1, product.stock_quantity);
                         }}
-                        disabled={product.stock_quantity === 0 || addToCart.isPending}
-                      >
-                        <ShoppingCart className="h-3 w-3 mr-1" />
-                        {t('products.addToCart')}
-                      </Button>
+                      />
                     </CardContent>
                   </Card>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -1225,6 +1235,7 @@ const Search = () => {
         onAddToCart={(productId, quantity, stockQuantity) => {
           addToCart.mutate({ productId, quantity, stockQuantity });
         }}
+        cartQuantity={quickViewProduct ? getCartQuantity(quickViewProduct.id) : 0}
         isAdmin={isAdmin}
         hidePrices={hidePrices}
       />

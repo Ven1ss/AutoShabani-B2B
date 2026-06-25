@@ -2,10 +2,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Package, Plus, Minus, ShoppingCart, X, Download } from 'lucide-react';
+import { Package, Plus, Minus, X, Download } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useState } from 'react';
 import { getImageUrlWithFilename } from '@/lib/utils';
+import { InCartBadge, ProductCartButton } from '@/components/InCartIndicator';
 
 interface Product {
   id: string;
@@ -27,6 +28,7 @@ interface ProductQuickViewProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAddToCart: (productId: string, quantity: number, stockQuantity: number) => void;
+  cartQuantity?: number;
   isAdmin?: boolean;
   hidePrices?: boolean;
 }
@@ -36,6 +38,7 @@ export function ProductQuickView({
   open,
   onOpenChange,
   onAddToCart,
+  cartQuantity = 0,
   isAdmin = false,
   hidePrices = false,
 }: ProductQuickViewProps) {
@@ -107,6 +110,7 @@ export function ProductQuickView({
             ) : (
               <Package className="h-24 w-24 text-muted-foreground/30" />
             )}
+            {cartQuantity > 0 && <InCartBadge quantity={cartQuantity} className="top-3 left-3 text-xs" />}
           </div>
 
           {/* Product Details */}
@@ -193,13 +197,12 @@ export function ProductQuickView({
                 </Button>
               </div>
 
-              <Button 
-                className="flex-1 h-10"
+              <ProductCartButton
+                cartQuantity={cartQuantity}
+                addLabel={t('products.addToCart')}
+                className="flex-1"
                 onClick={handleAddToCart}
-              >
-                <ShoppingCart className="h-4 w-4 mr-2" />
-                {t('products.addToCart')}
-              </Button>
+              />
             </div>
           )}
 

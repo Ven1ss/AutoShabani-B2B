@@ -105,6 +105,7 @@ const Cart = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cart'] });
       queryClient.invalidateQueries({ queryKey: ['cartData'] });
+      queryClient.invalidateQueries({ queryKey: ['cartProductMap'] });
     },
   });
 
@@ -119,6 +120,7 @@ const Cart = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cart'] });
       queryClient.invalidateQueries({ queryKey: ['cartData'] });
+      queryClient.invalidateQueries({ queryKey: ['cartProductMap'] });
       toast({ title: t('cart.itemRemoved') });
     },
   });
@@ -158,6 +160,7 @@ const Cart = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cart'] });
       queryClient.invalidateQueries({ queryKey: ['cartData'] });
+      queryClient.invalidateQueries({ queryKey: ['cartProductMap'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       toast({ title: t('message.orderPlaced') });
       navigate('/orders');
