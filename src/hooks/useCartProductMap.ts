@@ -19,5 +19,6 @@ export function useCartProductMap(userId?: string) {
       );
     },
     enabled: !!userId,
+    staleTime: 60 * 1000,
   });
 }

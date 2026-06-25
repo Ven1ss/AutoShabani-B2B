@@ -3,6 +3,10 @@ import { supabase } from '@/integrations/supabase/client';
 const PRODUCT_COLUMNS =
   'id, name, code, oem_number, brand, cross_reference_1, cross_reference_2, category, price, purchase_price, stock_quantity, image_url, created_at, updated_at';
 
+/** Cap rows returned so the catalog stays fast on large inventories */
+const ADMIN_BROWSE_LIMIT = 80;
+const SEARCH_RESULT_LIMIT = 250;
+
 function sanitizeSearchTerm(term: string): string {
   return term.replace(/[,()%]/g, '').trim();
 }
@@ -18,7 +22,11 @@ export async function fetchCatalogProducts(options: {
   const term = sanitizeSearchTerm(searchTerm);
 
   if (isAdmin || isViewer) {
-    let query = supabase.from('products').select(PRODUCT_COLUMNS).order('price', { ascending: true });
+    let query = supabase
+      .from('products')
+      .select(PRODUCT_COLUMNS)
+      .order('price', { ascending: true })
+      .limit(term ? SEARCH_RESULT_LIMIT : ADMIN_BROWSE_LIMIT);
 
     if (term) {
       const pattern = `%${term}%`;
@@ -32,21 +40,28 @@ export async function fetchCatalogProducts(options: {
     return data ?? [];
   }
 
-  if (!isApproved) {
+  if (!isApproved || !term) {
     return [];
   }
 
-  if (term) {
-    const { data, error } = await supabase.rpc('search_products_secure', { search_term: term });
-    if (error) throw error;
-    return data ?? [];
-  }
-
-  const { data, error } = await supabase.rpc('get_all_products_secure');
+  const { data, error } = await supabase.rpc('search_products_secure', { search_term: term });
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).slice(0, SEARCH_RESULT_LIMIT);
 }
 
 export function canBrowseCatalog(isApproved: boolean, isAdmin: boolean, isViewer: boolean): boolean {
   return isApproved || isAdmin || isViewer;
+}
+
+export function shouldFetchCatalog(options: {
+  searchTerm: string;
+  isAdmin: boolean;
+  isViewer: boolean;
+  isApproved: boolean;
+}): boolean {
+  const term = options.searchTerm.trim();
+  if (options.isAdmin || options.isViewer) {
+    return true;
+  }
+  return options.isApproved && term.length > 0;
 }

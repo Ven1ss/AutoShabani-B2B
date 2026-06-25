@@ -27,22 +27,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
 
   const fetchProfile = async (userId: string) => {
-    const { data: profileData } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .single();
+    const [{ data: profileData }, { data: roles }] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', userId).single(),
+      supabase.from('user_roles').select('role').eq('user_id', userId),
+    ]);
 
     if (profileData) {
       setProfile(profileData);
-      
-      const { data: roles } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', userId);
-      
-      setIsAdmin(roles?.some(r => r.role === 'admin') || false);
-      setIsViewer(roles?.some(r => r.role === 'viewer') || false);
+      setIsAdmin(roles?.some((r) => r.role === 'admin') || false);
+      setIsViewer(roles?.some((r) => r.role === 'viewer') || false);
     }
   };
 

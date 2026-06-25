@@ -17,6 +17,7 @@ export default defineConfig(({ mode }) => ({
           "supabase": ["@supabase/supabase-js"],
           "charts": ["recharts"],
           "pdf": ["jspdf", "jspdf-autotable"],
+          "xlsx": ["xlsx"],
           "radix": [
             "@radix-ui/react-dialog",
             "@radix-ui/react-dropdown-menu",
@@ -67,14 +68,7 @@ export default defineConfig(({ mode }) => ({
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'supabase-cache',
-              expiration: {
-                maxEntries: 50,
-                maxAgeSeconds: 60 * 60 * 24 // 24 hours
-              }
-            }
+            handler: 'NetworkOnly',
           }
         ]
       }

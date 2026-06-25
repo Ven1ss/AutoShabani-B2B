@@ -28,10 +28,11 @@ import { InCartBadge, ProductCartButton, inCartCardClass } from '@/components/In
 import { useCartProductMap } from '@/hooks/useCartProductMap';
 import ProductComparison from '@/components/ProductComparison';
 import { getImageUrlWithFilename, cn } from '@/lib/utils';
-import { fetchCatalogProducts, canBrowseCatalog } from '@/lib/products';
+import { fetchCatalogProducts, canBrowseCatalog, shouldFetchCatalog } from '@/lib/products';
 import { getConsent, getStoredPreferences, setStoredPreferences } from '@/lib/cookies';
 import { useCookieConsent } from '@/contexts/CookieConsentContext';
-import heroImage from '@/assets/hero-auto-parts.jpg';
+
+const HERO_IMAGE_URL = '/hero-auto-parts.jpg';
 
 const Search = () => {
   const { user, isApproved, loading: authLoading, isAdmin, isViewer } = useAuth();
@@ -164,7 +165,8 @@ const Search = () => {
         isViewer,
         isApproved,
       }),
-    enabled: !!user && catalogAccess,
+    enabled: !!user && shouldFetchCatalog({ searchTerm, isAdmin, isViewer, isApproved }),
+    staleTime: 5 * 60 * 1000,
   });
 
   useEffect(() => {
@@ -190,6 +192,7 @@ const Search = () => {
       return data.map((f: any) => f.product_id);
     },
     enabled: !!user,
+    staleTime: 2 * 60 * 1000,
   });
 
   const favoriteSet = new Set(favorites);
@@ -653,7 +656,7 @@ const Search = () => {
         <div className="relative h-40 sm:h-56 md:h-80 overflow-hidden">
           <div 
             className="absolute inset-0 bg-cover bg-center"
-            style={{ backgroundImage: `url(${heroImage})` }}
+            style={{ backgroundImage: `url(${HERO_IMAGE_URL})` }}
           />
           <div className="absolute inset-0 bg-gradient-hero" />
           <div className="relative container mx-auto px-4 h-full flex flex-col justify-center items-center text-center">
@@ -766,9 +769,16 @@ const Search = () => {
             {isLoading ? (
               viewMode === 'list' ? <ProductSkeletonList count={6} /> : <ProductSkeletonGrid count={8} />
             ) : filteredProducts.length === 0 ? (
-              <div className="text-center py-12">
+              <div className="text-center py-12 px-4">
                 <Package className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
-                <p className="text-xl text-muted-foreground">{t('products.noProducts')}</p>
+                {!searchTerm.trim() && !isAdmin && !isViewer ? (
+                  <>
+                    <p className="text-xl font-semibold text-foreground mb-2">{t('products.searchPromptTitle')}</p>
+                    <p className="text-muted-foreground max-w-md mx-auto">{t('products.searchPrompt')}</p>
+                  </>
+                ) : (
+                  <p className="text-xl text-muted-foreground">{t('products.noProducts')}</p>
+                )}
               </div>
             ) : viewMode === 'list' ? (
               /* List View - Larger cards with better text wrapping */
