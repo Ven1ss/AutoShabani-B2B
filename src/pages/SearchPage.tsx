@@ -23,6 +23,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { ProductSkeletonList, ProductSkeletonGrid } from '@/components/ui/skeleton-card';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from '@/components/ui/pagination';
+import { rateLimiter } from '@/lib/rateLimiter';
 import { ProductQuickView } from '@/components/ProductQuickView';
 import ProductComparison from '@/components/ProductComparison';
 import { getImageUrlWithFilename } from '@/lib/utils';
@@ -150,6 +151,11 @@ const Search = () => {
   const { data: products = [], isLoading } = useQuery({
     queryKey: ['products', searchTerm],
     queryFn: async () => {
+      const allowed = await rateLimiter.checkRateLimit('/search', user?.id);
+      if (!allowed) {
+        throw new Error('Too many search requests. Please wait a moment and try again.');
+      }
+
       if (searchTerm) {
         // Use secure search function that hides purchase_price from non-admins
         const { data, error } = await supabase
@@ -764,7 +770,7 @@ const Search = () => {
             ) : viewMode === 'list' ? (
               /* List View - Larger cards with better text wrapping */
               <div className="space-y-3">
-                {filteredProducts.map((product) => (
+                {paginatedProducts.map((product) => (
                   <Card key={product.id} className="shadow-card hover:shadow-elevated transition-shadow group">
                     <div className="flex flex-row items-stretch">
                       {/* Image - Larger */}

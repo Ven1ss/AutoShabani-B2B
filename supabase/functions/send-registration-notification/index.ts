@@ -2,13 +2,13 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const ADMIN_EMAIL = Deno.env.get("ADMIN_EMAIL") || "admin@autoshabani.com";
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// HTML escape utility to prevent XSS in emails
 function escapeHtml(text: string | undefined | null): string {
   if (!text) return '';
   return text
@@ -17,6 +17,11 @@ function escapeHtml(text: string | undefined | null): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+}
+
+function extractBearerToken(authHeader: string | null): string | null {
+  if (!authHeader?.startsWith('Bearer ')) return null;
+  return authHeader.slice(7);
 }
 
 interface RegistrationNotification {
@@ -37,11 +42,18 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
+    const token = extractBearerToken(req.headers.get('Authorization'));
+    if (!token || !SUPABASE_SERVICE_ROLE_KEY || token !== SUPABASE_SERVICE_ROLE_KEY) {
+      return new Response(JSON.stringify({ error: 'Forbidden' }), {
+        status: 403,
+        headers: { "Content-Type": "application/json", ...corsHeaders },
+      });
+    }
+
     const data: RegistrationNotification = await req.json();
-    
+
     console.log("Processing registration notification for:", data.email);
 
-    // Sanitize all user inputs
     const safeCompanyName = escapeHtml(data.companyName);
     const safeFullName = escapeHtml(data.fullName);
     const safeEmail = escapeHtml(data.email);
@@ -74,10 +86,6 @@ const handler = async (req: Request): Promise<Response> => {
       <p style="color: #666; font-size: 12px;">This is an automated notification from Auto Shabani B2B Platform</p>
     `;
 
-    // Log for debugging
-    console.log("Sending email to:", ADMIN_EMAIL);
-    console.log("RESEND_API_KEY exists:", !!RESEND_API_KEY);
-    
     const emailResponse = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -109,10 +117,11 @@ const handler = async (req: Request): Promise<Response> => {
         ...corsHeaders,
       },
     });
-  } catch (error: any) {
-    console.error("Error sending admin notification:", error);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    console.error("Error sending admin notification:", message);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: message }),
       {
         status: 500,
         headers: { "Content-Type": "application/json", ...corsHeaders },

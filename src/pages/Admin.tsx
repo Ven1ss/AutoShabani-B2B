@@ -25,6 +25,16 @@ import { useState } from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
+function escapeHtml(text: string | number | undefined | null): string {
+  if (text === undefined || text === null) return '';
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 const Admin = () => {
   const { user, isAdmin, isViewer } = useAuth();
   const canEdit = isAdmin; // Only admins can edit, viewers are read-only
@@ -408,21 +418,32 @@ const Admin = () => {
 
   const downloadOrderPDF = (order: any) => {
     const items = order.order_items.map((item: any) => ({
-      code: item.products.code,
-      name: item.products.name,
-      crossRef: item.products.cross_reference_1 || '-',
-      brand: item.products.brand,
+      code: escapeHtml(item.products.code),
+      name: escapeHtml(item.products.name),
+      crossRef: escapeHtml(item.products.cross_reference_1 || '-'),
+      brand: escapeHtml(item.products.brand),
       quantity: item.quantity,
       price: parseFloat(item.price).toFixed(2),
       total: (item.quantity * parseFloat(item.price)).toFixed(2),
     }));
+
+    const safeOrderId = escapeHtml(order.id.slice(0, 8).toUpperCase());
+    const safeDate = escapeHtml(new Date(order.created_at).toLocaleDateString('en-GB'));
+    const safeCompany = escapeHtml(order.profiles?.company_name || '-');
+    const safeEmail = escapeHtml(order.profiles?.email || '-');
+    const safePhone = escapeHtml(order.profiles?.phone || '-');
+    const safeAddress = escapeHtml(order.profiles?.address || '-');
+    const safeStatus = escapeHtml(order.status.toUpperCase());
+    const safePayment = order.payment_method === 'cash' ? 'Cash on Delivery' : 'Bank Transfer';
+    const safeComment = order.comment ? escapeHtml(order.comment) : '';
+    const safeTotal = escapeHtml(parseFloat(order.total_amount).toFixed(2));
 
     const htmlContent = `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Invoice #${order.id.slice(0, 8)}</title>
+  <title>Invoice #${safeOrderId}</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: 'Segoe UI', Arial, sans-serif; padding: 15px 25px; font-size: 11px; color: #333; }
@@ -453,24 +474,24 @@ const Admin = () => {
     <div class="logo">AUTO SHABANI<span>Auto Parts & Accessories</span></div>
     <div class="invoice-info">
       <h2>INVOICE</h2>
-      <p>#${order.id.slice(0, 8).toUpperCase()}</p>
-      <p>${new Date(order.created_at).toLocaleDateString('en-GB')}</p>
+      <p>#${safeOrderId}</p>
+      <p>${safeDate}</p>
     </div>
   </div>
   
   <div class="details">
     <div class="customer">
       <div class="section-title">Customer</div>
-      <p><strong>${order.profiles?.company_name || '-'}</strong></p>
-      <p>${order.profiles?.email || '-'}</p>
-      <p>${order.profiles?.phone || '-'}</p>
-      <p>${order.profiles?.address || '-'}</p>
+      <p><strong>${safeCompany}</strong></p>
+      <p>${safeEmail}</p>
+      <p>${safePhone}</p>
+      <p>${safeAddress}</p>
     </div>
     <div class="order-meta">
       <div class="section-title">Order Details</div>
-      <p><strong>Status:</strong> ${order.status.toUpperCase()}</p>
-      <p><strong>Payment:</strong> ${order.payment_method === 'cash' ? 'Cash on Delivery' : 'Bank Transfer'}</p>
-      ${order.comment ? `<p><strong>Note:</strong> ${order.comment}</p>` : ''}
+      <p><strong>Status:</strong> ${safeStatus}</p>
+      <p><strong>Payment:</strong> ${safePayment}</p>
+      ${safeComment ? `<p><strong>Note:</strong> ${safeComment}</p>` : ''}
     </div>
   </div>
 
@@ -500,7 +521,7 @@ const Admin = () => {
       `).join('')}
       <tr class="total-row">
         <td colspan="6" class="text-right">TOTAL:</td>
-        <td class="text-right">€${parseFloat(order.total_amount).toFixed(2)}</td>
+        <td class="text-right">€${safeTotal}</td>
       </tr>
     </tbody>
   </table>

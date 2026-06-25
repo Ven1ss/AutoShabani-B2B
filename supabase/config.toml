@@ -7,7 +7,7 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.send-registration-notification]
-verify_jwt = false
+verify_jwt = true
 
 [functions.logmicro-sync]
 verify_jwt = false

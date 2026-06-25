@@ -14,9 +14,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Trash2, ShoppingBag, Minus, Plus, Package } from 'lucide-react';
 import { getImageUrlWithFilename } from '@/lib/utils';
+import { rateLimiter } from '@/lib/rateLimiter';
 
 const Cart = () => {
-  const { user, loading: authLoading } = useAuth();
+  const { user, isApproved, loading: authLoading } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -126,86 +127,33 @@ const Cart = () => {
     mutationFn: async () => {
       if (!user || cartItems.length === 0) return;
 
-      // Filter out items with missing products
       const validItems = cartItems.filter((item: any) => item.products);
       if (validItems.length === 0) {
         throw new Error('No valid items in cart');
       }
 
-      const total = validItems.reduce((sum, item: any) => {
-        return sum + ((item.products?.price || 0) * item.quantity);
-      }, 0);
+      const allowed = await rateLimiter.checkRateLimit('/cart', user.id);
+      if (!allowed) {
+        throw new Error('Too many requests. Please wait a moment and try again.');
+      }
 
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('company_name, email, phone, address')
-        .eq('id', user.id)
-        .single();
-
-      const { data: order, error: orderError } = await supabase
-        .from('orders')
-        .insert({
-          user_id: user.id,
-          total_amount: total,
-          status: 'pending',
-          payment_method: paymentMethod,
-          comment: orderComment || null,
-        })
-        .select()
-        .single();
+      const { data: orderId, error: orderError } = await supabase.rpc('place_order_secure', {
+        p_payment_method: paymentMethod,
+        p_comment: orderComment || null,
+      });
 
       if (orderError) throw orderError;
+      if (!orderId) throw new Error('Failed to place order');
 
-      const orderItems = validItems.map((item: any) => ({
-        order_id: order.id,
-        product_id: item.product_id,
-        quantity: item.quantity,
-        price: item.products?.price || 0,
-      }));
-
-      const { error: itemsError } = await supabase
-        .from('order_items')
-        .insert(orderItems);
-
-      if (itemsError) throw itemsError;
-
-      // Send order notification to admin
       try {
         await supabase.functions.invoke('send-order-notification', {
-          body: {
-            orderDetails: {
-              orderId: order.id,
-              customerEmail: profile?.email,
-              companyName: profile?.company_name,
-              phone: profile?.phone,
-              address: profile?.address,
-              totalAmount: total,
-              paymentMethod,
-              comment: orderComment,
-              items: validItems.map((item: any) => ({
-                name: item.products?.name || 'Unknown',
-                code: item.products?.code || 'N/A',
-                brand: item.products?.brand || 'N/A',
-                crossReference: item.products?.cross_reference_1 || '',
-                quantity: item.quantity,
-                price: item.products?.price || 0,
-              })),
-            },
-          },
+          body: { orderId },
         });
       } catch (emailError) {
         console.error('Failed to send order notification:', emailError);
-        // Don't fail the order if email fails
       }
 
-      const { error: clearError } = await supabase
-        .from('cart_items')
-        .delete()
-        .eq('user_id', user.id);
-
-      if (clearError) throw clearError;
-
-      return order;
+      return { id: orderId };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cart'] });
@@ -222,8 +170,10 @@ const Cart = () => {
   useEffect(() => {
     if (!authLoading && !user) {
       navigate('/auth');
+    } else if (!authLoading && user && !isApproved) {
+      navigate('/pending');
     }
-  }, [authLoading, user, navigate]);
+  }, [authLoading, user, isApproved, navigate]);
 
   if (authLoading || isLoading) {
     return (

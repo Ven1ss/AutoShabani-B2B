@@ -21,19 +21,16 @@ export const rateLimiter = {
   async checkRateLimit(endpoint: string, userId?: string): Promise<boolean> {
     try {
       const config = endpointConfigs[endpoint] || defaultConfig;
-      
-      // Get current user if not provided
+
       if (!userId) {
         const { data: { user } } = await supabase.auth.getUser();
         userId = user?.id;
       }
 
       if (!userId) {
-        // Allow unauthenticated requests but with stricter limits
-        return true; // For now, we'll handle this client-side
+        return false;
       }
 
-      // Call the rate limit function
       const { data, error } = await supabase.rpc('check_rate_limit', {
         p_user_id: userId,
         p_endpoint: endpoint,
@@ -43,13 +40,13 @@ export const rateLimiter = {
 
       if (error) {
         console.error('Rate limit check failed:', error);
-        return true; // Fail open - allow request if check fails
+        return false;
       }
 
       return data === true;
     } catch (error) {
       console.error('Rate limit check error:', error);
-      return true; // Fail open
+      return false;
     }
   },
 

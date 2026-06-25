@@ -608,6 +608,22 @@ export type Database = {
         }
         Returns: boolean
       }
+      check_rate_limit: {
+        Args: {
+          p_user_id: string
+          p_endpoint: string
+          p_max_requests?: number
+          p_window_minutes?: number
+        }
+        Returns: boolean
+      }
+      place_order_secure: {
+        Args: {
+          p_payment_method?: Database["public"]["Enums"]["payment_method"]
+          p_comment?: string | null
+        }
+        Returns: string
+      }
       is_admin_or_viewer: { Args: { _user_id: string }; Returns: boolean }
       normalize_search_text: { Args: { text_input: string }; Returns: string }
       search_products: {

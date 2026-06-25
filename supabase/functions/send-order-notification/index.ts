@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import jsPDF from "npm:jspdf@4.1.0";
 import autoTable from "npm:jspdf-autotable@5.0.7";
 
@@ -20,7 +21,6 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
-// HTML escape utility to prevent XSS in emails
 function escapeHtml(text: string | undefined | null): string {
   if (!text) return '';
   return String(text)
@@ -52,10 +52,6 @@ interface OrderDetails {
   items: OrderItem[];
 }
 
-interface OrderNotificationRequest {
-  orderDetails: OrderDetails;
-}
-
 /** Build order PDF and return as base64 for email attachment */
 function buildOrderPdfBase64(orderDetails: OrderDetails): string {
   const doc = new jsPDF();
@@ -63,7 +59,6 @@ function buildOrderPdfBase64(orderDetails: OrderDetails): string {
   const shortId = orderDetails.orderId.slice(0, 8).toUpperCase();
   const dateStr = new Date().toLocaleDateString("en-GB");
 
-  // Header
   doc.setFontSize(18);
   doc.setTextColor(0, 102, 204);
   doc.text("AUTO SHABANI", 14, 20);
@@ -146,22 +141,111 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json", ...corsHeaders },
+      });
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+
+    const { data: { user }, error: userError } = await userClient.auth.getUser();
+    if (userError || !user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json", ...corsHeaders },
+      });
+    }
+
     const body = await req.json();
-    const orderDetails = body?.orderDetails as OrderDetails | undefined;
-    if (!orderDetails?.orderId || !Array.isArray(orderDetails.items)) {
-      console.error("Invalid request body - missing orderDetails or items:", JSON.stringify(body).slice(0, 200));
+    const orderId = body?.orderId as string | undefined;
+    if (!orderId) {
       return new Response(
-        JSON.stringify({ error: "Invalid request: orderDetails with orderId and items required" }),
+        JSON.stringify({ error: "Invalid request: orderId required" }),
         { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } }
       );
     }
 
+    const adminClient = createClient(supabaseUrl, supabaseServiceKey);
+
+    const { data: order, error: orderError } = await adminClient
+      .from("orders")
+      .select(`
+        id,
+        user_id,
+        total_amount,
+        payment_method,
+        comment,
+        profiles (company_name, email, phone, address),
+        order_items (
+          quantity,
+          price,
+          products (name, code, brand, cross_reference_1)
+        )
+      `)
+      .eq("id", orderId)
+      .single();
+
+    if (orderError || !order) {
+      return new Response(JSON.stringify({ error: "Order not found" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json", ...corsHeaders },
+      });
+    }
+
+    const { data: isAdmin } = await userClient.rpc("has_role", {
+      _user_id: user.id,
+      _role: "admin",
+    });
+
+    if (order.user_id !== user.id && !isAdmin) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json", ...corsHeaders },
+      });
+    }
+
+    const profile = order.profiles as {
+      company_name?: string;
+      email?: string;
+      phone?: string;
+      address?: string;
+    } | null;
+
+    const orderDetails: OrderDetails = {
+      orderId: order.id,
+      customerEmail: profile?.email || "",
+      companyName: profile?.company_name || "",
+      phone: profile?.phone,
+      address: profile?.address,
+      totalAmount: Number(order.total_amount),
+      paymentMethod: order.payment_method || "cash",
+      comment: order.comment || undefined,
+      items: (order.order_items || []).map((item: {
+        quantity: number;
+        price: number;
+        products: { name?: string; code?: string; brand?: string; cross_reference_1?: string } | null;
+      }) => ({
+        name: item.products?.name || "Unknown",
+        code: item.products?.code || "N/A",
+        brand: item.products?.brand || "N/A",
+        crossReference: item.products?.cross_reference_1 || "",
+        quantity: item.quantity,
+        price: Number(item.price),
+      })),
+    };
+
     console.log("Processing order notification for order:", orderDetails.orderId);
-    console.log("ADMIN_EMAIL (recipient):", ADMIN_EMAIL ?? "(not set - emails will fail)");
-    console.log("RESEND_API_KEY set:", !!RESEND_API_KEY);
 
     if (!RESEND_API_KEY) {
-      console.error("RESEND_API_KEY is not configured");
       return new Response(
         JSON.stringify({ error: "Email service not configured" }),
         { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
@@ -169,14 +253,12 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     if (!ADMIN_EMAIL) {
-      console.error("ADMIN_EMAIL is not configured");
       return new Response(
         JSON.stringify({ error: "Admin email not configured" }),
         { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
       );
     }
 
-    // Sanitize all user inputs
     const safeCompanyName = escapeHtml(orderDetails.companyName);
     const safeEmail = escapeHtml(orderDetails.customerEmail);
     const safePhone = escapeHtml(orderDetails.phone);
@@ -199,7 +281,6 @@ const handler = async (req: Request): Promise<Response> => {
     const emailHtml = `
       <div style="font-family: Arial, sans-serif; max-width: 700px; margin: 0 auto;">
         <h1 style="color: #333; border-bottom: 2px solid #0066cc; padding-bottom: 10px;">🛒 New Order Received - AUTO SHABANI</h1>
-        
         <div style="margin: 20px 0; padding: 15px; background-color: #f5f5f5; border-radius: 5px;">
           <h2 style="margin-top: 0; color: #0066cc;">Customer Information</h2>
           <p><strong>Company:</strong> ${safeCompanyName}</p>
@@ -207,14 +288,12 @@ const handler = async (req: Request): Promise<Response> => {
           ${safePhone ? `<p><strong>Phone:</strong> ${safePhone}</p>` : ''}
           ${safeAddress ? `<p><strong>Address:</strong> ${safeAddress}</p>` : ''}
         </div>
-
         <div style="margin: 20px 0; padding: 15px; background-color: #fff3cd; border-radius: 5px; border-left: 4px solid #ffc107;">
           <h2 style="margin-top: 0; color: #856404;">Order Details</h2>
           <p><strong>Order ID:</strong> ${safeOrderId}</p>
           <p><strong>Payment Method:</strong> ${orderDetails.paymentMethod === 'cash' ? 'Cash on Delivery' : 'Bank Transfer'}</p>
           ${safeComment ? `<p><strong>Customer Comment:</strong> ${safeComment}</p>` : ''}
         </div>
-
         <h3 style="color: #333;">Order Items</h3>
         <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
           <thead>
@@ -228,34 +307,23 @@ const handler = async (req: Request): Promise<Response> => {
               <th style="padding: 10px; text-align: right;">Total</th>
             </tr>
           </thead>
-          <tbody>
-            ${itemsHtml}
-          </tbody>
+          <tbody>${itemsHtml}</tbody>
         </table>
-
         <div style="margin: 20px 0; padding: 15px; background-color: #d4edda; border-radius: 5px; text-align: right; border-left: 4px solid #28a745;">
           <h2 style="margin: 0; color: #155724;">Order Total: €${orderDetails.totalAmount.toFixed(2)}</h2>
         </div>
-
-        <p style="color: #666; font-size: 12px; margin-top: 30px; border-top: 1px solid #ddd; padding-top: 15px;">
-          The order list is attached as a PDF. Please log in to the admin panel to process this order.
-        </p>
       </div>
     `;
 
-    // Build PDF attachment
     let pdfAttachment: { filename: string; content: string } | null = null;
     try {
-      const pdfBase64 = buildOrderPdfBase64(orderDetails);
       pdfAttachment = {
         filename: `Order_${orderDetails.orderId.slice(0, 8)}.pdf`,
-        content: pdfBase64,
+        content: buildOrderPdfBase64(orderDetails),
       };
     } catch (pdfError) {
       console.warn("PDF generation failed, sending email without attachment:", pdfError);
     }
-
-    console.log("Sending email to:", ADMIN_EMAIL);
 
     const emailPayload: Record<string, unknown> = {
       from: "Auto Shabani Orders <onboarding@resend.dev>",
@@ -279,27 +347,19 @@ const handler = async (req: Request): Promise<Response> => {
     const data = (await emailResponse.json()) as { id?: string; message?: string; name?: string };
 
     if (!emailResponse.ok) {
-      console.error("Resend API error – status:", emailResponse.status, "body:", JSON.stringify(data));
       throw new Error(data.message || data.name || "Failed to send email");
     }
 
-    console.log("Email sent successfully. Resend id:", data.id, "| To:", ADMIN_EMAIL);
-
     return new Response(JSON.stringify({ success: true, data }), {
       status: 200,
-      headers: {
-        "Content-Type": "application/json",
-        ...corsHeaders,
-      },
+      headers: { "Content-Type": "application/json", ...corsHeaders },
     });
-  } catch (error: any) {
-    console.error("Error in send-order-notification function:", error);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("Error in send-order-notification function:", message);
     return new Response(
-      JSON.stringify({ error: error.message }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...corsHeaders },
-      }
+      JSON.stringify({ error: message }),
+      { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
     );
   }
 };

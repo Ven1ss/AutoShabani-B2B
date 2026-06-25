@@ -228,25 +228,6 @@ const Auth = () => {
           description: error.message,
         });
       } else {
-        // Send admin notification about new registration
-        try {
-          await supabase.functions.invoke('send-registration-notification', {
-            body: {
-              email: normalizedEmail,
-              companyName: validatedData.companyName,
-              fullName: validatedData.fullName,
-              phone: normalizedPhone,
-              address: validatedData.address,
-              comment: validatedData.comment || '',
-              fiscalNumber: validatedData.fiscalNumber,
-              isVatRegistered: validatedData.isVatRegistered,
-              vatNumber: validatedData.vatNumber || '',
-            },
-          });
-        } catch (notifyError) {
-          console.error('Failed to send admin notification:', notifyError);
-        }
-        
         toast({ 
           title: t('message.registrationSuccess'),
           description: 'Please check your email to verify your account (if email confirmation is enabled)'
