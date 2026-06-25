@@ -26,12 +26,13 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { ProductQuickView } from '@/components/ProductQuickView';
 import ProductComparison from '@/components/ProductComparison';
 import { getImageUrlWithFilename } from '@/lib/utils';
+import { fetchCatalogProducts, canBrowseCatalog } from '@/lib/products';
 import { getConsent, getStoredPreferences, setStoredPreferences } from '@/lib/cookies';
 import { useCookieConsent } from '@/contexts/CookieConsentContext';
 import heroImage from '@/assets/hero-auto-parts.jpg';
 
 const Search = () => {
-  const { user, isApproved, loading: authLoading, isAdmin } = useAuth();
+  const { user, isApproved, loading: authLoading, isAdmin, isViewer } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -147,24 +148,18 @@ const Search = () => {
     }));
   };
 
-  const { data: products = [], isLoading, isError, error } = useQuery({
-    queryKey: ['products', searchTerm],
-    queryFn: async () => {
-      if (searchTerm) {
-        const { data, error } = await supabase
-          .rpc('search_products_secure', { search_term: searchTerm });
-        
-        if (error) throw error;
-        return data || [];
-      } else {
-        const { data, error } = await supabase
-          .rpc('get_all_products_secure');
+  const catalogAccess = canBrowseCatalog(isApproved, isAdmin, isViewer);
 
-        if (error) throw error;
-        return data || [];
-      }
-    },
-    enabled: !!user && (isApproved || isAdmin),
+  const { data: products = [], isLoading, isError, error } = useQuery({
+    queryKey: ['products', searchTerm, user?.id, isAdmin, isViewer, isApproved],
+    queryFn: () =>
+      fetchCatalogProducts({
+        searchTerm,
+        isAdmin,
+        isViewer,
+        isApproved,
+      }),
+    enabled: !!user && catalogAccess,
   });
 
   useEffect(() => {
@@ -289,7 +284,7 @@ const Search = () => {
   const addToCart = useMutation({
     mutationFn: async (params: { productId: string; quantity: number; stockQuantity: number }) => {
       const { productId, quantity, stockQuantity } = params;
-      if (!user || !isApproved) throw new Error('Unauthorized');
+      if (!user || !catalogAccess) throw new Error('Unauthorized');
       
       if (quantity > stockQuantity) {
         throw new Error(`Only ${stockQuantity} items available in stock`);
@@ -450,10 +445,10 @@ const Search = () => {
   React.useEffect(() => {
     if (!authLoading && !user) {
       navigate('/auth');
-    } else if (!authLoading && user && !isApproved && !isAdmin) {
+    } else if (!authLoading && user && !catalogAccess) {
       navigate('/pending');
     }
-  }, [user, isApproved, isAdmin, authLoading, navigate]);
+  }, [user, catalogAccess, authLoading, navigate]);
 
   // Handle logo click reset (when reset param is present)
   React.useEffect(() => {
@@ -476,7 +471,7 @@ const Search = () => {
     return <div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>;
   }
 
-  if (!user || (!isApproved && !isAdmin)) {
+  if (!user || !catalogAccess) {
     return null;
   }
 
