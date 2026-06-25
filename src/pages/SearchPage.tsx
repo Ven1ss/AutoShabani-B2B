@@ -23,7 +23,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { ProductSkeletonList, ProductSkeletonGrid } from '@/components/ui/skeleton-card';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from '@/components/ui/pagination';
-import { rateLimiter } from '@/lib/rateLimiter';
 import { ProductQuickView } from '@/components/ProductQuickView';
 import ProductComparison from '@/components/ProductComparison';
 import { getImageUrlWithFilename } from '@/lib/utils';
@@ -148,23 +147,16 @@ const Search = () => {
     }));
   };
 
-  const { data: products = [], isLoading } = useQuery({
+  const { data: products = [], isLoading, isError, error } = useQuery({
     queryKey: ['products', searchTerm],
     queryFn: async () => {
-      const allowed = await rateLimiter.checkRateLimit('/search', user?.id);
-      if (!allowed) {
-        throw new Error('Too many search requests. Please wait a moment and try again.');
-      }
-
       if (searchTerm) {
-        // Use secure search function that hides purchase_price from non-admins
         const { data, error } = await supabase
           .rpc('search_products_secure', { search_term: searchTerm });
         
         if (error) throw error;
         return data || [];
       } else {
-        // Use secure function that hides purchase_price from non-admins
         const { data, error } = await supabase
           .rpc('get_all_products_secure');
 
@@ -172,8 +164,18 @@ const Search = () => {
         return data || [];
       }
     },
-    enabled: !!user && isApproved,
+    enabled: !!user && (isApproved || isAdmin),
   });
+
+  useEffect(() => {
+    if (isError && error) {
+      toast({
+        variant: 'destructive',
+        title: t('common.error') || 'Error',
+        description: error instanceof Error ? error.message : 'Failed to load products',
+      });
+    }
+  }, [isError, error, toast, t]);
 
   // Fetch user's favorites (any logged-in user can have favorites, not gated on isApproved)
   const { data: favorites = [] } = useQuery({
@@ -448,10 +450,10 @@ const Search = () => {
   React.useEffect(() => {
     if (!authLoading && !user) {
       navigate('/auth');
-    } else if (!authLoading && user && !isApproved) {
+    } else if (!authLoading && user && !isApproved && !isAdmin) {
       navigate('/pending');
     }
-  }, [user, isApproved, authLoading, navigate]);
+  }, [user, isApproved, isAdmin, authLoading, navigate]);
 
   // Handle logo click reset (when reset param is present)
   React.useEffect(() => {
@@ -474,7 +476,7 @@ const Search = () => {
     return <div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>;
   }
 
-  if (!user || !isApproved) {
+  if (!user || (!isApproved && !isAdmin)) {
     return null;
   }
 

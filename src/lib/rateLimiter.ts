@@ -40,13 +40,14 @@ export const rateLimiter = {
 
       if (error) {
         console.error('Rate limit check failed:', error);
-        return false;
+        // Fail open when rate-limit RPC is unavailable (e.g. migration not applied)
+        return true;
       }
 
       return data === true;
     } catch (error) {
       console.error('Rate limit check error:', error);
-      return false;
+      return true;
     }
   },
 
