@@ -21,7 +21,7 @@ import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 
 const Orders = () => {
-  const { user, loading: authLoading } = useAuth();
+  const { user, isApproved, loading: authLoading } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const [expandedOrders, setExpandedOrders] = useState<Set<string>>(new Set());
@@ -107,8 +107,10 @@ const Orders = () => {
   useEffect(() => {
     if (!authLoading && !user) {
       navigate('/auth');
+    } else if (!authLoading && user && !isApproved) {
+      navigate('/pending');
     }
-  }, [authLoading, user, navigate]);
+  }, [authLoading, user, isApproved, navigate]);
 
   if (authLoading) {
     return (

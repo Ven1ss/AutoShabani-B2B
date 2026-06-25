@@ -1,5 +1,24 @@
 import { supabase } from '@/integrations/supabase/client';
 
+/** Strip auth tokens from URLs before logging (recovery links, OAuth hashes). */
+function redactUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.hash) {
+      parsed.hash = '[redacted]';
+    }
+    for (const key of ['access_token', 'refresh_token', 'token', 'code', 'type']) {
+      if (parsed.searchParams.has(key)) {
+        parsed.searchParams.set(key, '[redacted]');
+      }
+    }
+    return parsed.toString();
+  } catch {
+    const hashIndex = url.indexOf('#');
+    return hashIndex >= 0 ? `${url.slice(0, hashIndex)}#[redacted]` : url;
+  }
+}
+
 export interface ErrorLog {
   error_message: string;
   error_stack?: string;
@@ -23,7 +42,7 @@ export const errorLogger = {
         error_message: errorMessage,
         error_stack: errorStack,
         user_agent: typeof window !== 'undefined' ? navigator.userAgent : undefined,
-        url: typeof window !== 'undefined' ? window.location.href : undefined,
+        url: typeof window !== 'undefined' ? redactUrl(window.location.href) : undefined,
         user_id: user?.id,
         metadata: metadata || {},
       });

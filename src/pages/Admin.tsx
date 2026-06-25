@@ -25,6 +25,11 @@ import { useState } from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
+/** Prevent PostgREST filter injection in .or() ilike chains */
+function sanitizePostgrestSearch(term: string): string {
+  return term.replace(/[,()%]/g, '').trim();
+}
+
 function escapeHtml(text: string | number | undefined | null): string {
   if (text === undefined || text === null) return '';
   return String(text)
@@ -128,7 +133,8 @@ const Admin = () => {
         return []; // Return empty array if no search query
       }
       
-      const search = productSearch.toLowerCase().trim();
+      const search = sanitizePostgrestSearch(productSearch.toLowerCase());
+      if (!search) return [];
       const { data, error } = await supabase
         .from('products')
         .select('*')
