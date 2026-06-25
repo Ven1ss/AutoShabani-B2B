@@ -33,6 +33,7 @@ const CartTotal = () => {
       return { count, total };
     },
     enabled: !!user,
+    staleTime: 30 * 1000,
   });
 
   const cartCount = cartData?.count || 0;

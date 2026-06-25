@@ -12,6 +12,8 @@ import { Package, Heart, ShoppingCart, Plus, Minus } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
 import { getImageUrlWithFilename } from '@/lib/utils';
+import { addProductToCart } from '@/lib/cart';
+import { useCartProductMap } from '@/hooks/useCartProductMap';
 
 const Favorites = () => {
   const { user, loading: authLoading, isApproved } = useAuth();
@@ -20,6 +22,7 @@ const Favorites = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const { data: cartProductMap = new Map<string, number>() } = useCartProductMap(user?.id);
 
   const { data: favorites = [], isLoading } = useQuery({
     queryKey: ['favorites', user?.id],
@@ -59,22 +62,26 @@ const Favorites = () => {
     mutationFn: async (params: { productId: string; quantity: number; stockQuantity: number }) => {
       const { productId, quantity, stockQuantity } = params;
       if (!user || !isApproved) throw new Error('Unauthorized');
-      
-      if (quantity > stockQuantity) {
-        throw new Error(`Only ${stockQuantity} items available in stock`);
-      }
 
-      const { error } = await supabase
-        .from('cart_items')
-        .upsert(
-          { user_id: user.id, product_id: productId, quantity },
-          { onConflict: 'user_id,product_id' }
-        );
-
-      if (error) throw error;
+      return addProductToCart({
+        userId: user.id,
+        productId,
+        quantityToAdd: quantity,
+        stockQuantity,
+        currentCartQuantity: cartProductMap.get(productId) ?? 0,
+      });
     },
-    onSuccess: () => {
+    onSuccess: (newQuantity, { productId }) => {
+      queryClient.setQueryData<Map<string, number>>(
+        ['cartProductMap', user?.id],
+        (old) => {
+          const map = new Map(old ?? []);
+          map.set(productId, newQuantity);
+          return map;
+        }
+      );
       queryClient.invalidateQueries({ queryKey: ['cartData'] });
+      queryClient.invalidateQueries({ queryKey: ['cart'] });
       toast({ title: t('message.addedToCart') });
     },
   });

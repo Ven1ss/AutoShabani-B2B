@@ -29,13 +29,14 @@ import { useCartProductMap } from '@/hooks/useCartProductMap';
 import ProductComparison from '@/components/ProductComparison';
 import { getImageUrlWithFilename, cn } from '@/lib/utils';
 import { fetchCatalogProducts, canBrowseCatalog, shouldFetchCatalog } from '@/lib/products';
+import { addProductToCart } from '@/lib/cart';
 import { getConsent, getStoredPreferences, setStoredPreferences } from '@/lib/cookies';
 import { useCookieConsent } from '@/contexts/CookieConsentContext';
 
 const HERO_IMAGE_URL = '/hero-auto-parts.jpg';
 
 const Search = () => {
-  const { user, isApproved, loading: authLoading, isAdmin, isViewer } = useAuth();
+  const { user, isApproved, loading: authLoading, profileLoading, isAdmin, isViewer } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -156,7 +157,7 @@ const Search = () => {
 
   const getCartQuantity = (productId: string) => cartProductMap.get(productId) ?? 0;
 
-  const { data: products = [], isLoading, isError, error } = useQuery({
+  const { data: products = [], isLoading, isFetching, isError, error } = useQuery({
     queryKey: ['products', searchTerm, user?.id, isAdmin, isViewer, isApproved],
     queryFn: () =>
       fetchCatalogProducts({
@@ -167,6 +168,7 @@ const Search = () => {
       }),
     enabled: !!user && shouldFetchCatalog({ searchTerm, isAdmin, isViewer, isApproved }),
     staleTime: 5 * 60 * 1000,
+    placeholderData: (previousData) => previousData,
   });
 
   useEffect(() => {
@@ -293,23 +295,28 @@ const Search = () => {
     mutationFn: async (params: { productId: string; quantity: number; stockQuantity: number }) => {
       const { productId, quantity, stockQuantity } = params;
       if (!user || !catalogAccess) throw new Error('Unauthorized');
-      
-      if (quantity > stockQuantity) {
-        throw new Error(`Only ${stockQuantity} items available in stock`);
-      }
 
-      const { error } = await supabase
-        .from('cart_items')
-        .upsert(
-          { user_id: user.id, product_id: productId, quantity },
-          { onConflict: 'user_id,product_id' }
-        );
+      const currentCartQuantity = cartProductMap.get(productId) ?? 0;
 
-      if (error) throw error;
+      return addProductToCart({
+        userId: user.id,
+        productId,
+        quantityToAdd: quantity,
+        stockQuantity,
+        currentCartQuantity,
+      });
     },
-    onSuccess: () => {
+    onSuccess: (newQuantity, { productId, quantity }) => {
+      queryClient.setQueryData<Map<string, number>>(
+        ['cartProductMap', user?.id],
+        (old) => {
+          const map = new Map(old ?? []);
+          map.set(productId, newQuantity);
+          return map;
+        }
+      );
       queryClient.invalidateQueries({ queryKey: ['cartData'] });
-      queryClient.invalidateQueries({ queryKey: ['cartProductMap'] });
+      queryClient.invalidateQueries({ queryKey: ['cart'] });
       toast({ title: t('message.addedToCart') });
     },
     onError: (error) => {
@@ -452,12 +459,12 @@ const Search = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   React.useEffect(() => {
-    if (!authLoading && !user) {
+    if (!authLoading && !profileLoading && !user) {
       navigate('/auth');
-    } else if (!authLoading && user && !catalogAccess) {
+    } else if (!authLoading && !profileLoading && user && !catalogAccess) {
       navigate('/pending');
     }
-  }, [user, catalogAccess, authLoading, navigate]);
+  }, [user, catalogAccess, authLoading, profileLoading, navigate]);
 
   // Handle logo click reset (when reset param is present)
   React.useEffect(() => {
@@ -476,7 +483,7 @@ const Search = () => {
     }
   }, [searchParams, setSearchParams]);
 
-  if (authLoading) {
+  if (authLoading || (user && profileLoading)) {
     return <div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>;
   }
 
@@ -689,6 +696,9 @@ const Search = () => {
               <p className="text-sm text-muted-foreground">
                 {filteredProducts.length} {t('products.products')}
               </p>
+              {isFetching && products.length > 0 && (
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-label={t('common.loading')} />
+              )}
               <ToggleGroup type="single" value={viewMode} onValueChange={(v) => v && setViewMode(v as 'list' | 'grid')}>
                 <ToggleGroupItem value="list" aria-label="List view" className="h-8 w-8 p-0">
                   <List className="h-4 w-4" />
@@ -766,7 +776,7 @@ const Search = () => {
 
           {/* Products */}
           <div className="flex-1">
-            {isLoading ? (
+            {isLoading && !products.length ? (
               viewMode === 'list' ? <ProductSkeletonList count={6} /> : <ProductSkeletonGrid count={8} />
             ) : filteredProducts.length === 0 ? (
               <div className="text-center py-12 px-4">

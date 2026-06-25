@@ -11,6 +11,7 @@ interface AuthContextType {
   isViewer: boolean;
   isApproved: boolean;
   loading: boolean;
+  profileLoading: boolean;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -24,18 +25,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isViewer, setIsViewer] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [profileLoading, setProfileLoading] = useState(false);
   const { toast } = useToast();
 
   const fetchProfile = async (userId: string) => {
-    const [{ data: profileData }, { data: roles }] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', userId).single(),
-      supabase.from('user_roles').select('role').eq('user_id', userId),
-    ]);
+    setProfileLoading(true);
+    try {
+      const [{ data: profileData }, { data: roles }] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', userId).single(),
+        supabase.from('user_roles').select('role').eq('user_id', userId),
+      ]);
 
-    if (profileData) {
-      setProfile(profileData);
-      setIsAdmin(roles?.some((r) => r.role === 'admin') || false);
-      setIsViewer(roles?.some((r) => r.role === 'viewer') || false);
+      if (profileData) {
+        setProfile(profileData);
+        setIsAdmin(roles?.some((r) => r.role === 'admin') || false);
+        setIsViewer(roles?.some((r) => r.role === 'viewer') || false);
+      }
+    } finally {
+      setProfileLoading(false);
     }
   };
 
@@ -54,16 +61,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setSession(session);
       setUser(session?.user ?? null);
+      setLoading(false);
 
       if (session?.user) {
-        await fetchProfile(session.user.id);
+        setProfileLoading(true);
+        fetchProfile(session.user.id);
       } else {
         setProfile(null);
         setIsAdmin(false);
         setIsViewer(false);
+        setProfileLoading(false);
       }
-
-      if (mounted) setLoading(false);
     };
 
     initAuth();
@@ -72,16 +80,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async (event, session) => {
         setSession(session);
         setUser(session?.user ?? null);
+        setLoading(false);
 
         if (session?.user) {
-          await fetchProfile(session.user.id);
+          fetchProfile(session.user.id);
         } else {
           setProfile(null);
           setIsAdmin(false);
           setIsViewer(false);
+          setProfileLoading(false);
         }
-
-        setLoading(false);
       }
     );
 
@@ -98,6 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null);
     setIsAdmin(false);
     setIsViewer(false);
+    setProfileLoading(false);
   };
 
   const isApproved = profile?.status === 'approved';
@@ -110,7 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin,
       isViewer,
       isApproved,
-      loading, 
+      loading,
+      profileLoading,
       signOut,
       refreshProfile
     }}>

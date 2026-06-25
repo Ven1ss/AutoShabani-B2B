@@ -7,17 +7,18 @@ import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Trash2, ShoppingBag, Minus, Plus, Package } from 'lucide-react';
 import { getImageUrlWithFilename } from '@/lib/utils';
-import { rateLimiter } from '@/lib/rateLimiter';
+import { fetchCartItems } from '@/lib/cart';
+import { canBrowseCatalog } from '@/lib/products';
 
 const Cart = () => {
-  const { user, isApproved, loading: authLoading } = useAuth();
+  const { user, isApproved, loading: authLoading, profileLoading, isAdmin, isViewer } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -28,70 +29,20 @@ const Cart = () => {
   const { data: cartItemsRaw = [], isLoading, error: queryError } = useQuery({
     queryKey: ['cart', user?.id],
     queryFn: async () => {
-      if (!user?.id) {
-        throw new Error('User not authenticated');
-      }
-      
-      // Try using secure function first (bypasses RLS)
-      const { data: rpcData, error: rpcError } = await supabase
-        .rpc('get_cart_items_secure');
-      
-      // If RPC function exists and works, use it
-      if (!rpcError && rpcData !== null) {
-        return rpcData;
-      }
-      
-      // If RPC function doesn't exist (function not found error), fallback to direct query
-      // Check if error is about function not existing
-      const isFunctionNotFound = rpcError?.code === '42883' || 
-                                 rpcError?.message?.includes('function') ||
-                                 rpcError?.message?.includes('does not exist');
-      
-      if (isFunctionNotFound) {
-        // Fallback to direct query (should work with RLS policy if migration was applied)
-        const { data, error } = await supabase
-          .from('cart_items')
-          .select(`
-            id,
-            quantity,
-            product_id,
-            products (*)
-          `)
-          .eq('user_id', user.id);
-        
-        if (error) {
-          // Create a proper error with message
-          const errorMessage = error.message || (typeof error === 'string' ? error : 'Failed to load cart items. Please ensure the database migration has been applied.');
-          throw new Error(errorMessage);
-        }
-        
-        return data || [];
-      }
-      
-      // If RPC error is something else, throw it
-      if (rpcError) {
-        const errorMessage = rpcError.message || (typeof rpcError === 'string' ? rpcError : 'Failed to load cart items');
-        throw new Error(errorMessage);
-      }
-      
-      return rpcData || [];
+      if (!user?.id) return [];
+      return fetchCartItems(user.id);
     },
-    enabled: !!user && !!user.id,
+    enabled: !!user?.id,
+    staleTime: 30 * 1000,
     retry: 1,
   });
 
-  // Transform the data to match the expected structure
-  const cartItems = cartItemsRaw.map((item: any) => {
-    // Handle both RPC function format (product as jsonb) and direct query format (products as object)
-    const product = item.product || item.products;
-    
-    return {
-      id: item.id,
-      quantity: item.quantity,
-      product_id: item.product_id,
-      products: product,
-    };
-  });
+  const cartItems = cartItemsRaw.map((item: any) => ({
+    id: item.id,
+    quantity: item.quantity,
+    product_id: item.product_id,
+    products: item.products,
+  }));
 
   const updateQuantity = useMutation({
     mutationFn: async ({ id, quantity, maxStock }: { id: string; quantity: number; maxStock: number }) => {
@@ -111,10 +62,7 @@ const Cart = () => {
 
   const removeItem = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase
-        .from('cart_items')
-        .delete()
-        .eq('id', id);
+      const { error } = await supabase.from('cart_items').delete().eq('id', id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -132,11 +80,6 @@ const Cart = () => {
       const validItems = cartItems.filter((item: any) => item.products);
       if (validItems.length === 0) {
         throw new Error('No valid items in cart');
-      }
-
-      const allowed = await rateLimiter.checkRateLimit('/cart', user.id);
-      if (!allowed) {
-        throw new Error('Too many requests. Please wait a moment and try again.');
       }
 
       const { data: orderId, error: orderError } = await supabase.rpc('place_order_secure', {
@@ -170,35 +113,26 @@ const Cart = () => {
     },
   });
 
+  const catalogAccess = canBrowseCatalog(isApproved, isAdmin, isViewer);
+
   useEffect(() => {
-    if (!authLoading && !user) {
+    if (!authLoading && !profileLoading && !user) {
       navigate('/auth');
-    } else if (!authLoading && user && !isApproved) {
+    } else if (!authLoading && !profileLoading && user && !catalogAccess) {
       navigate('/pending');
     }
-  }, [authLoading, user, isApproved, navigate]);
+  }, [authLoading, profileLoading, user, catalogAccess, navigate]);
 
-  if (authLoading || isLoading) {
+  if (authLoading || (user && profileLoading)) {
     return (
-      <div className="min-h-screen bg-secondary">
-        <Header />
-        <div className="container mx-auto px-3 py-4">
-          <div className="text-center py-8">{t('common.loading')}</div>
-        </div>
+      <div className="min-h-screen flex items-center justify-center">
+        {t('common.loading')}
       </div>
     );
   }
 
   if (!user) {
-    // Wait for navigation to complete
-    return (
-      <div className="min-h-screen bg-secondary">
-        <Header />
-        <div className="container mx-auto px-3 py-4">
-          <div className="text-center py-8">{t('common.loading')}</div>
-        </div>
-      </div>
-    );
+    return null;
   }
 
   const total = cartItems.reduce((sum, item: any) => {
@@ -210,19 +144,20 @@ const Cart = () => {
       <Header />
       <div className="container mx-auto px-3 py-4">
         <h1 className="text-xl sm:text-2xl font-bold mb-4">{t('cart.title')}</h1>
-        
-        {queryError ? (
+
+        {isLoading ? (
+          <Card className="shadow-card">
+            <CardContent className="py-12 text-center">
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent mx-auto mb-4" />
+              <p className="text-muted-foreground">{t('common.loading')}</p>
+            </CardContent>
+          </Card>
+        ) : queryError ? (
           <Card className="shadow-card">
             <CardContent className="py-12 text-center">
               <p className="text-lg text-destructive mb-4">{t('common.error')}</p>
               <p className="text-sm text-muted-foreground mb-4">
-                {queryError instanceof Error 
-                  ? queryError.message 
-                  : (queryError as any)?.message 
-                    ? (queryError as any).message 
-                    : typeof queryError === 'string' 
-                      ? queryError 
-                      : 'An error occurred while loading your cart'}
+                {queryError instanceof Error ? queryError.message : 'An error occurred while loading your cart'}
               </p>
               <Button onClick={() => queryClient.invalidateQueries({ queryKey: ['cart'] })}>
                 Try Again
@@ -241,17 +176,15 @@ const Cart = () => {
           </Card>
         ) : (
           <div className="space-y-4">
-            {/* Cart Items - Card Style for Mobile */}
             <div className="space-y-3">
               {cartItems.map((item: any) => {
                 if (!item.products) {
-                  // Product was deleted, show placeholder
                   return (
                     <Card key={item.id} className="shadow-card overflow-hidden">
                       <div className="flex items-center p-3">
                         <Package className="h-8 w-8 text-muted-foreground/30 mr-3" />
                         <div className="flex-1">
-                          <p className="text-sm text-muted-foreground">{t('cart.productUnavailable') || 'Product no longer available'}</p>
+                          <p className="text-sm text-muted-foreground">{t('cart.productUnavailable')}</p>
                         </div>
                         <Button
                           variant="destructive"
@@ -268,11 +201,10 @@ const Cart = () => {
                 return (
                   <Card key={item.id} className="shadow-card overflow-hidden">
                     <div className="flex">
-                      {/* Product Image */}
                       <div className="w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 bg-muted flex items-center justify-center">
                         {item.products.image_url ? (
-                          <img 
-                            src={getImageUrlWithFilename(item.products.image_url, item.products.code, item.products.brand)} 
+                          <img
+                            src={getImageUrlWithFilename(item.products.image_url, item.products.code, item.products.brand)}
                             alt={item.products.name}
                             data-filename={`autoshabani+${item.products.code}+${item.products.brand}`}
                             className="w-full h-full object-contain"
@@ -283,7 +215,6 @@ const Cart = () => {
                         )}
                       </div>
 
-                      {/* Product Info */}
                       <div className="flex-1 p-3 flex flex-col">
                         <h3 className="font-semibold text-sm line-clamp-1">{item.products.name}</h3>
                         <p className="text-xs text-muted-foreground font-bold">
@@ -294,7 +225,6 @@ const Cart = () => {
                         </p>
                       </div>
 
-                      {/* Actions */}
                       <div className="flex flex-col items-center justify-center p-2 border-l bg-muted/30 gap-2">
                         <div className="flex items-center gap-1">
                           <Button
@@ -304,7 +234,7 @@ const Cart = () => {
                             onClick={() => updateQuantity.mutate({
                               id: item.id,
                               quantity: item.quantity - 1,
-                              maxStock: item.products.stock_quantity || 0
+                              maxStock: item.products.stock_quantity || 0,
                             })}
                             disabled={item.quantity <= 1}
                           >
@@ -319,7 +249,7 @@ const Cart = () => {
                               updateQuantity.mutate({
                                 id: item.id,
                                 quantity: parseInt(e.target.value) || 1,
-                                maxStock: item.products.stock_quantity || 0
+                                maxStock: item.products.stock_quantity || 0,
                               })
                             }
                             className="w-10 text-center h-7 text-xs p-0"
@@ -331,7 +261,7 @@ const Cart = () => {
                             onClick={() => updateQuantity.mutate({
                               id: item.id,
                               quantity: item.quantity + 1,
-                              maxStock: item.products.stock_quantity || 0
+                              maxStock: item.products.stock_quantity || 0,
                             })}
                             disabled={item.quantity >= (item.products.stock_quantity || 0)}
                           >
@@ -353,14 +283,12 @@ const Cart = () => {
               })}
             </div>
 
-            {/* Checkout Section */}
             <Card className="shadow-elevated">
               <CardContent className="p-4 space-y-4">
-                {/* Payment Method */}
                 <div>
                   <Label className="text-sm font-semibold mb-2 block">{t('cart.paymentMethod')}</Label>
-                  <RadioGroup 
-                    value={paymentMethod} 
+                  <RadioGroup
+                    value={paymentMethod}
                     onValueChange={(value: 'cash' | 'bank') => setPaymentMethod(value)}
                     className="flex gap-4"
                   >
@@ -375,7 +303,6 @@ const Cart = () => {
                   </RadioGroup>
                 </div>
 
-                {/* Comment */}
                 <div>
                   <Label htmlFor="comment" className="text-sm font-semibold mb-2 block">{t('cart.commentOptional')}</Label>
                   <Textarea
@@ -387,7 +314,6 @@ const Cart = () => {
                   />
                 </div>
 
-                {/* Total & Submit */}
                 <div className="flex items-center justify-between pt-4 border-t">
                   <div>
                     <p className="text-sm text-muted-foreground">{t('cart.total')}</p>
