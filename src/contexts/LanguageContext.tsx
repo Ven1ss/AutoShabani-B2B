@@ -75,6 +75,7 @@ const translations = {
     'products.noProducts': 'No products found',
     'products.loading': 'Loading products...',
     'products.products': 'products',
+    'products.scrollToTop': 'Back to top',
     
     // Filters
     'filters.title': 'Filters',
@@ -350,6 +351,7 @@ const translations = {
     'products.noProducts': 'Nuk u gjetën produkte',
     'products.loading': 'Duke ngarkuar produktet...',
     'products.products': 'produkte',
+    'products.scrollToTop': 'Kthehu lart',
     
     // Filters
     'filters.title': 'Filtrat',

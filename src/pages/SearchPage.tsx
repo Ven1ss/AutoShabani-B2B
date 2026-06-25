@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Search as SearchIcon, Package, X, Filter, List, Grid, Plus, Minus, ShoppingCart, Eye, EyeOff, Maximize2, Copy, Check, ChevronsUpDown, Heart, GitCompare } from 'lucide-react';
+import { Search as SearchIcon, Package, X, Filter, List, Grid, Plus, Minus, ShoppingCart, Eye, EyeOff, Maximize2, Copy, Check, ChevronsUpDown, Heart, GitCompare, ArrowUp } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -96,7 +96,23 @@ const Search = () => {
   const [comparisonOpen, setComparisonOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(20);
+  const [showScrollTop, setShowScrollTop] = useState(false);
   const queryClient = useQueryClient();
+
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const goToPage = (page: number) => {
+    setCurrentPage(page);
+    scrollToTop();
+  };
+
+  useEffect(() => {
+    const handleScroll = () => setShowScrollTop(window.scrollY > 300);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   // Persist price visibility state
   useEffect(() => {
@@ -1155,7 +1171,7 @@ const Search = () => {
                   <PaginationContent>
                     <PaginationItem>
                       <PaginationPrevious 
-                        onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                        onClick={() => goToPage(Math.max(1, currentPage - 1))}
                         className={currentPage === 1 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
                       />
                     </PaginationItem>
@@ -1173,7 +1189,7 @@ const Search = () => {
                       return (
                         <PaginationItem key={pageNum}>
                           <PaginationLink
-                            onClick={() => setCurrentPage(pageNum)}
+                            onClick={() => goToPage(pageNum)}
                             isActive={currentPage === pageNum}
                             className="cursor-pointer"
                           >
@@ -1184,7 +1200,7 @@ const Search = () => {
                     })}
                     <PaginationItem>
                       <PaginationNext 
-                        onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                        onClick={() => goToPage(Math.min(totalPages, currentPage + 1))}
                         className={currentPage === totalPages ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
                       />
                     </PaginationItem>
@@ -1237,6 +1253,22 @@ const Search = () => {
           setComparisonProducts(prev => prev.filter(p => p.id !== productId));
         }}
       />
+
+      {/* Scroll to Top Button */}
+      {showScrollTop && (
+        <div className={`fixed right-4 z-50 ${comparisonProducts.length > 0 ? 'bottom-36 lg:bottom-20' : 'bottom-20 lg:bottom-4'}`}>
+          <Button
+            size="lg"
+            variant="secondary"
+            className="rounded-full shadow-lg h-12 w-12"
+            onClick={scrollToTop}
+            title={t('products.scrollToTop')}
+            aria-label={t('products.scrollToTop')}
+          >
+            <ArrowUp className="h-5 w-5" />
+          </Button>
+        </div>
+      )}
 
       {/* Comparison Floating Button */}
       {comparisonProducts.length > 0 && (
