@@ -22,7 +22,14 @@ async function fetchAdminBrowse() {
   return data ?? [];
 }
 
-/** All role searches with a term — uses DB RPC (includes hidden_references) */
+/** Approved customer browse without a search term */
+async function fetchApprovedBrowse() {
+  const { data, error } = await supabase.rpc('get_all_products_secure');
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** Search with a term — uses DB RPC (includes hidden_references) */
 async function fetchProductsBySearch(term: string) {
   const { data, error } = await supabase.rpc('search_products_secure', { search_term: term });
   if (error) throw error;
@@ -43,6 +50,9 @@ export async function fetchCatalogProducts(options: {
     if (isAdmin || isViewer) {
       return fetchAdminBrowse();
     }
+    if (isApproved) {
+      return fetchApprovedBrowse();
+    }
     return [];
   }
 
@@ -58,14 +68,9 @@ export function canBrowseCatalog(isApproved: boolean, isAdmin: boolean, isViewer
 }
 
 export function shouldFetchCatalog(options: {
-  searchTerm: string;
   isAdmin: boolean;
   isViewer: boolean;
   isApproved: boolean;
 }): boolean {
-  const term = options.searchTerm.trim();
-  if (options.isAdmin || options.isViewer) {
-    return true;
-  }
-  return options.isApproved && term.length > 0;
+  return options.isApproved || options.isAdmin || options.isViewer;
 }

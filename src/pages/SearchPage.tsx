@@ -166,7 +166,7 @@ const Search = () => {
         isViewer,
         isApproved,
       }),
-    enabled: !!user && shouldFetchCatalog({ searchTerm, isAdmin, isViewer, isApproved }),
+    enabled: !!user && shouldFetchCatalog({ isAdmin, isViewer, isApproved }),
     staleTime: 5 * 60 * 1000,
     placeholderData: (previousData) => previousData,
   });
@@ -781,14 +781,7 @@ const Search = () => {
             ) : filteredProducts.length === 0 ? (
               <div className="text-center py-12 px-4">
                 <Package className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
-                {!searchTerm.trim() && !isAdmin && !isViewer ? (
-                  <>
-                    <p className="text-xl font-semibold text-foreground mb-2">{t('products.searchPromptTitle')}</p>
-                    <p className="text-muted-foreground max-w-md mx-auto">{t('products.searchPrompt')}</p>
-                  </>
-                ) : (
-                  <p className="text-xl text-muted-foreground">{t('products.noProducts')}</p>
-                )}
+                <p className="text-xl text-muted-foreground">{t('products.noProducts')}</p>
               </div>
             ) : viewMode === 'list' ? (
               /* List View - Larger cards with better text wrapping */
