@@ -19,6 +19,9 @@ ALTER TABLE public.products ADD COLUMN IF NOT EXISTS search_cross_ref text
     upper(replace(coalesce(cross_reference_1, '') || coalesce(cross_reference_2, ''), ' ', ''))
   ) STORED;
 
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS search_hidden_refs text
+  GENERATED ALWAYS AS (upper(replace(coalesce(hidden_references, ''), ' ', ''))) STORED;
+
 CREATE INDEX IF NOT EXISTS idx_products_search_code_trgm
   ON public.products USING gin (search_code gin_trgm_ops);
 
@@ -33,6 +36,9 @@ CREATE INDEX IF NOT EXISTS idx_products_search_oem_trgm
 
 CREATE INDEX IF NOT EXISTS idx_products_search_cross_ref_trgm
   ON public.products USING gin (search_cross_ref gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_products_search_hidden_refs_trgm
+  ON public.products USING gin (search_hidden_refs gin_trgm_ops);
 
 CREATE OR REPLACE FUNCTION public.search_products_secure(search_term text)
 RETURNS TABLE(
@@ -103,7 +109,7 @@ BEGIN
     OR p.search_brand ILIKE '%' || normalized_term || '%'
     OR p.search_oem ILIKE '%' || normalized_term || '%'
     OR p.search_cross_ref ILIKE '%' || normalized_term || '%'
-    OR upper(replace(coalesce(p.hidden_references, ''), ' ', '')) ILIKE '%' || normalized_term || '%'
+    OR p.search_hidden_refs ILIKE '%' || normalized_term || '%'
   ORDER BY p.price
   LIMIT 250;
 END;
