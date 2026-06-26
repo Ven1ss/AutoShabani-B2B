@@ -101,6 +101,8 @@ const translations = {
     'favorites.removed': 'Removed from favorites',
     'favorites.empty': 'No favorite products yet',
     'favorites.startShopping': 'Start Shopping',
+    'favorites.count': '{n} products',
+    'favorites.subtitle': 'Your saved parts — add to cart or remove anytime',
     
     // Comparison
     'comparison.title': 'Product Comparison',
@@ -381,6 +383,8 @@ const translations = {
     'favorites.removed': 'U hoq nga të preferuarat',
     'favorites.empty': 'Nuk ka produkte të preferuara ende',
     'favorites.startShopping': 'Fillo Blerjet',
+    'favorites.count': '{n} produkte',
+    'favorites.subtitle': 'Pjesët e ruajtura — shto në shportë ose hiq kur të duash',
     
     // Comparison
     'comparison.title': 'Krahasimi i Produkteve',

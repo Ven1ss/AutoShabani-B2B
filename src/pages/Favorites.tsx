@@ -5,13 +5,14 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 import Header from '@/components/Header';
+import CartTotal from '@/components/CartTotal';
+import { FavoriteProductRow } from '@/components/FavoriteProductRow';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Package, Heart, ShoppingCart, Plus, Minus } from 'lucide-react';
+import { Heart } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { Input } from '@/components/ui/input';
-import { getImageUrlWithFilename } from '@/lib/utils';
+import { ProductSkeletonList } from '@/components/ui/skeleton-card';
 import { addProductToCart } from '@/lib/cart';
 import { useCartProductMap } from '@/hooks/useCartProductMap';
 
@@ -41,6 +42,8 @@ const Favorites = () => {
     },
     enabled: !!user,
   });
+
+  const validFavorites = favorites.filter((fav: { products?: unknown }) => fav.products);
 
   const removeFavorite = useMutation({
     mutationFn: async (productId: string) => {
@@ -84,14 +87,24 @@ const Favorites = () => {
       queryClient.invalidateQueries({ queryKey: ['cart'] });
       toast({ title: t('message.addedToCart') });
     },
+    onError: (error: Error) => {
+      toast({ variant: 'destructive', title: t('common.error'), description: error.message });
+    },
   });
 
   const getQuantity = (productId: string) => quantities[productId] || 1;
-  
+
   const updateQuantity = (productId: string, delta: number, maxStock: number) => {
-    setQuantities(prev => ({
+    setQuantities((prev) => ({
       ...prev,
-      [productId]: Math.max(1, Math.min(maxStock, (prev[productId] || 1) + delta))
+      [productId]: Math.max(1, Math.min(maxStock, (prev[productId] || 1) + delta)),
+    }));
+  };
+
+  const setQuantity = (productId: string, value: number, maxStock: number) => {
+    setQuantities((prev) => ({
+      ...prev,
+      [productId]: Math.max(1, Math.min(maxStock, value)),
     }));
   };
 
@@ -105,10 +118,14 @@ const Favorites = () => {
 
   if (authLoading || isLoading) {
     return (
-      <div className="min-h-screen bg-secondary">
+      <div className="min-h-screen bg-secondary pb-16 lg:pb-0">
         <Header />
-        <div className="container mx-auto px-3 py-4">
-          <div className="text-center py-8">{t('common.loading')}</div>
+        <div className="container mx-auto px-3 py-4 max-w-4xl">
+          <div className="flex items-center gap-2 mb-2">
+            <Heart className="h-6 w-6 text-red-500" />
+            <h1 className="text-xl sm:text-2xl font-bold">{t('favorites.title')}</h1>
+          </div>
+          <ProductSkeletonList count={5} />
         </div>
       </div>
     );
@@ -119,135 +136,69 @@ const Favorites = () => {
   }
 
   return (
-    <div className="min-h-screen bg-secondary">
+    <div className="min-h-screen bg-secondary pb-16 lg:pb-0">
       <Header />
-      <div className="container mx-auto px-3 py-4">
-        <div className="flex items-center gap-2 mb-6">
-          <Heart className="h-6 w-6 text-red-500" />
-          <h1 className="text-2xl font-bold">{t('favorites.title')}</h1>
+      <div className="container mx-auto px-3 py-4 max-w-4xl">
+        <div className="mb-6">
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <Heart className="h-6 w-6 text-red-500" />
+            <h1 className="text-xl sm:text-2xl font-bold">{t('favorites.title')}</h1>
+            {validFavorites.length > 0 && (
+              <Badge variant="secondary" className="text-xs font-medium">
+                {t('favorites.count').replace('{n}', String(validFavorites.length))}
+              </Badge>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground ml-8">{t('favorites.subtitle')}</p>
         </div>
 
-        {favorites.length === 0 ? (
+        {validFavorites.length === 0 ? (
           <Card className="shadow-card">
-            <CardContent className="py-12 text-center">
-              <Heart className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
-              <p className="text-lg text-muted-foreground mb-4">{t('favorites.empty')}</p>
-              <Button onClick={() => navigate('/search')}>
+            <CardContent className="py-16 text-center">
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-muted mb-4">
+                <Heart className="h-8 w-8 text-muted-foreground" />
+              </div>
+              <p className="text-lg font-medium text-foreground mb-2">{t('favorites.empty')}</p>
+              <p className="text-sm text-muted-foreground mb-6 max-w-sm mx-auto">
+                {t('favorites.subtitle')}
+              </p>
+              <Button onClick={() => navigate('/search')} className="h-11 px-6">
                 {t('favorites.startShopping')}
               </Button>
             </CardContent>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {favorites.map((fav: any) => {
+          <div className="space-y-3">
+            {validFavorites.map((fav: { product_id: string; products: any }) => {
               const product = fav.products;
-              if (!product) return null;
+              const cartQty = cartProductMap.get(product.id) ?? 0;
 
               return (
-                <Card key={fav.product_id} className="shadow-card hover:shadow-elevated transition-shadow">
-                  <div className="flex flex-col">
-                    {/* Image */}
-                    <div className="w-full aspect-square bg-muted flex items-center justify-center">
-                      {product.image_url ? (
-                        <img 
-                          src={getImageUrlWithFilename(product.image_url, product.code, product.brand)} 
-                          alt={product.name}
-                          className="w-full h-full object-contain"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <Package className="h-12 w-12 text-muted-foreground/30" />
-                      )}
-                    </div>
-
-                    <CardContent className="p-3">
-                      <h3 className="font-bold text-sm line-clamp-2 mb-1">{product.name}</h3>
-                      <p className="text-xs text-muted-foreground mb-2 font-bold">
-                        <span>{product.code}</span> • {product.brand}
-                      </p>
-
-                      <Badge 
-                        className={`text-xs mb-2 ${
-                          product.stock_quantity > 1 
-                            ? 'bg-green-500 hover:bg-green-600' 
-                            : product.stock_quantity === 1 
-                            ? 'bg-yellow-500 hover:bg-yellow-600' 
-                            : 'bg-red-500 hover:bg-red-600'
-                        }`}
-                      >
-                        {product.stock_quantity > 0 ? t('products.inStock') : t('products.outOfStock')}
-                      </Badge>
-
-                      <p className="text-lg font-bold text-primary mb-3">€{product.price.toFixed(2)}</p>
-
-                      {/* Quantity Controls */}
-                      <div className="flex items-center gap-1 mb-2">
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          className="h-7 w-7"
-                          onClick={() => updateQuantity(product.id, -1, product.stock_quantity)}
-                          disabled={getQuantity(product.id) <= 1}
-                        >
-                          <Minus className="h-3 w-3" />
-                        </Button>
-                        <Input
-                          type="number"
-                          min="1"
-                          max={product.stock_quantity}
-                          value={getQuantity(product.id)}
-                          onChange={(e) => {
-                            const value = Math.max(1, Math.min(product.stock_quantity, parseInt(e.target.value) || 1));
-                            setQuantities(prev => ({ ...prev, [product.id]: value }));
-                          }}
-                          className="w-12 text-center h-7 text-xs p-0"
-                        />
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          className="h-7 w-7"
-                          onClick={() => updateQuantity(product.id, 1, product.stock_quantity)}
-                          disabled={getQuantity(product.id) >= product.stock_quantity}
-                        >
-                          <Plus className="h-3 w-3" />
-                        </Button>
-                      </div>
-
-                      {/* Actions */}
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          className="flex-1 h-8 text-xs"
-                          onClick={() => {
-                            addToCart.mutate({ 
-                              productId: product.id, 
-                              quantity: getQuantity(product.id), 
-                              stockQuantity: product.stock_quantity 
-                            });
-                            setQuantities(prev => ({ ...prev, [product.id]: 1 }));
-                          }}
-                          disabled={product.stock_quantity === 0 || addToCart.isPending}
-                        >
-                          <ShoppingCart className="h-3 w-3 mr-1" />
-                          {t('products.addToCart')}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          className="h-8 w-8 text-red-500 hover:text-red-600"
-                          onClick={() => removeFavorite.mutate(product.id)}
-                          title={t('favorites.remove')}
-                        >
-                          <Heart className="h-4 w-4 fill-current" />
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </div>
-                </Card>
+                <FavoriteProductRow
+                  key={fav.product_id}
+                  product={product}
+                  cartQuantity={cartQty}
+                  quantity={getQuantity(product.id)}
+                  isAddPending={addToCart.isPending}
+                  isRemovePending={removeFavorite.isPending}
+                  onQuantityChange={(value) => setQuantity(product.id, value, product.stock_quantity)}
+                  onQuantityDelta={(delta) => updateQuantity(product.id, delta, product.stock_quantity)}
+                  onAddToCart={() => {
+                    addToCart.mutate({
+                      productId: product.id,
+                      quantity: getQuantity(product.id),
+                      stockQuantity: product.stock_quantity,
+                    });
+                    setQuantities((prev) => ({ ...prev, [product.id]: 1 }));
+                  }}
+                  onRemoveFavorite={() => removeFavorite.mutate(product.id)}
+                />
               );
             })}
           </div>
         )}
+
+        <CartTotal />
       </div>
     </div>
   );
