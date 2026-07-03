@@ -230,7 +230,7 @@ const Cart = () => {
                           <Button
                             variant="outline"
                             size="icon"
-                            className="h-7 w-7"
+                            className="h-9 w-9"
                             onClick={() => updateQuantity.mutate({
                               id: item.id,
                               quantity: item.quantity - 1,
@@ -252,12 +252,12 @@ const Cart = () => {
                                 maxStock: item.products.stock_quantity || 0,
                               })
                             }
-                            className="w-10 text-center h-7 text-xs p-0"
+                            className="w-11 text-center h-9 text-sm p-0"
                           />
                           <Button
                             variant="outline"
                             size="icon"
-                            className="h-7 w-7"
+                            className="h-9 w-9"
                             onClick={() => updateQuantity.mutate({
                               id: item.id,
                               quantity: item.quantity + 1,
@@ -271,7 +271,7 @@ const Cart = () => {
                         <Button
                           variant="destructive"
                           size="sm"
-                          className="h-7 w-full"
+                          className="h-9 w-full"
                           onClick={() => removeItem.mutate(item.id)}
                         >
                           <Trash2 className="h-3 w-3" />
@@ -314,7 +314,7 @@ const Cart = () => {
                   />
                 </div>
 
-                <div className="flex items-center justify-between pt-4 border-t">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-4 border-t">
                   <div>
                     <p className="text-sm text-muted-foreground">{t('cart.total')}</p>
                     <p className="text-2xl font-bold text-primary">€{total.toFixed(2)}</p>
@@ -323,7 +323,7 @@ const Cart = () => {
                     size="lg"
                     onClick={() => placeOrder.mutate()}
                     disabled={placeOrder.isPending}
-                    className="h-12 px-6"
+                    className="h-12 w-full sm:w-auto px-6"
                   >
                     {t('cart.placeOrder')}
                   </Button>

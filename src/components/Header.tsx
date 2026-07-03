@@ -143,14 +143,14 @@ const Header = () => {
 
   return (
     <header className="border-b bg-card sticky top-0 z-50 shadow-sm">
-      <div className="container mx-auto px-4 py-3 md:py-4">
-        <div className="flex items-center justify-between">
+      <div className="container mx-auto px-3 sm:px-4 py-3 md:py-4">
+        <div className="flex items-center justify-between gap-2 min-w-0">
           <div 
-            className="flex items-center gap-2 md:gap-3 cursor-pointer hover:opacity-80 transition-opacity" 
+            className="flex items-center gap-2 md:gap-3 cursor-pointer hover:opacity-80 transition-opacity min-w-0 shrink" 
             onClick={handleLogoClick}
           >
-            <img src={LOGO_URL} alt="Auto Shabani Logo" className="h-8 w-8 md:h-12 md:w-12" />
-            <h1 className="text-lg md:text-2xl font-ethnocentric font-bold text-foreground tracking-wider" style={{ fontFamily: "'Ethnocentric Rg', 'Arial Black', 'Arial Bold', 'Impact', sans-serif" }}>AUTO SHABANI</h1>
+            <img src={LOGO_URL} alt="Auto Shabani Logo" className="h-8 w-8 md:h-12 md:w-12 flex-shrink-0" />
+            <h1 className="hidden sm:block text-lg md:text-2xl font-ethnocentric font-bold text-foreground tracking-wider truncate" style={{ fontFamily: "'Ethnocentric Rg', 'Arial Black', 'Arial Bold', 'Impact', sans-serif" }}>AUTO SHABANI</h1>
           </div>
 
           {/* Desktop Navigation */}
@@ -178,10 +178,10 @@ const Header = () => {
           </nav>
 
           {/* Mobile Navigation */}
-          <div className="flex lg:hidden items-center gap-2">
+          <div className="flex lg:hidden items-center gap-1 flex-shrink-0">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon">
+                <Button variant="ghost" size="icon" className="h-10 w-10">
                   <Globe className="h-5 w-5" />
                 </Button>
               </DropdownMenuTrigger>
@@ -201,7 +201,7 @@ const Header = () => {
                 variant="ghost" 
                 size="icon"
                 onClick={() => navigate('/cart')}
-                className="relative"
+                className="relative h-10 w-10"
               >
                 <ShoppingCart className="h-5 w-5" />
                 {cartCount > 0 && (
@@ -215,7 +215,7 @@ const Header = () => {
             {user ? (
               <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
                 <SheetTrigger asChild>
-                  <Button variant="ghost" size="icon">
+                  <Button variant="ghost" size="icon" className="h-10 w-10">
                     <Menu className="h-6 w-6" />
                   </Button>
                 </SheetTrigger>

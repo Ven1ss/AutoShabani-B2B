@@ -12,7 +12,7 @@ export default function CookieConsentBanner() {
     <div
       role="dialog"
       aria-label={t('cookie.message')}
-      className="fixed bottom-16 left-0 right-0 z-[100] border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 p-4 shadow-lg lg:bottom-0"
+      className="fixed bottom-nav-offset left-0 right-0 z-[100] border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 p-4 shadow-lg lg:bottom-0"
     >
       <div className="mx-auto flex max-w-3xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">

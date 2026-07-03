@@ -1,4 +1,4 @@
-import { Home, Search, ShoppingCart, Package, Settings } from 'lucide-react';
+import { Home, ShoppingCart, Package, Settings, Heart } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -59,6 +59,12 @@ const BottomNav = () => {
       active: location.pathname === '/search' || location.pathname === '/',
     },
     {
+      icon: Heart,
+      label: t('nav.favorites'),
+      path: '/favorites',
+      active: location.pathname === '/favorites',
+    },
+    {
       icon: ShoppingCart,
       label: t('nav.cart'),
       path: '/cart',
@@ -84,7 +90,7 @@ const BottomNav = () => {
   }
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t shadow-elevated lg:hidden">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t shadow-elevated lg:hidden pb-[env(safe-area-inset-bottom)]">
       <div className="flex items-center justify-around h-16 max-w-lg mx-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -92,7 +98,7 @@ const BottomNav = () => {
             <button
               key={item.path}
               onClick={() => navigate(item.path)}
-              className={`flex flex-col items-center justify-center flex-1 h-full relative transition-colors ${
+              className={`flex flex-col items-center justify-center flex-1 h-full min-h-[44px] relative transition-colors touch-manipulation ${
                 item.active 
                   ? 'text-primary' 
                   : 'text-muted-foreground hover:text-foreground'
@@ -106,7 +112,7 @@ const BottomNav = () => {
                   </Badge>
                 )}
               </div>
-              <span className="text-xs mt-1 font-medium">{item.label}</span>
+              <span className="text-[10px] sm:text-xs mt-1 font-medium truncate max-w-[4.5rem] text-center leading-tight">{item.label}</span>
             </button>
           );
         })}

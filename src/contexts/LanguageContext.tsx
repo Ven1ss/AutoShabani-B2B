@@ -292,6 +292,7 @@ const translations = {
     'message.approvalSent': 'Approval email sent',
     'message.userApproved': 'User approved',
     'message.userRejected': 'User rejected',
+    'message.newRegistrationPending': 'New registration pending approval',
     'message.validationError': 'Validation Error',
   },
   sq: {
@@ -574,6 +575,7 @@ const translations = {
     'message.approvalSent': 'Emaili i miratimit u dërgua',
     'message.userApproved': 'Përdoruesi u miratua',
     'message.userRejected': 'Përdoruesi u refuzua',
+    'message.newRegistrationPending': 'Regjistrim i ri në pritje të miratimit',
     'message.validationError': 'Gabim Validimi',
   },
 };

@@ -203,7 +203,7 @@ const Auth = () => {
       const normalizedEmail = validatedData.email.trim().toLowerCase();
       const normalizedPhone = validatedData.phone.replace(/[\s\-\(\)]/g, ''); // Remove formatting for storage
 
-      const { error } = await supabase.auth.signUp({
+      const { data: signUpData, error } = await supabase.auth.signUp({
         email: normalizedEmail,
         password: validatedData.password,
         options: {
@@ -217,7 +217,7 @@ const Auth = () => {
             vat_number: validatedData.vatNumber || '',
             comment: validatedData.comment || '',
           },
-          emailRedirectTo: `${window.location.origin}/search`,
+          emailRedirectTo: `${window.location.origin}/pending`,
         },
       });
 
@@ -228,11 +228,33 @@ const Auth = () => {
           description: error.message,
         });
       } else {
-        toast({ 
+        const notificationBody = {
+          email: normalizedEmail,
+          companyName: validatedData.companyName,
+          fullName: validatedData.fullName ?? '',
+          phone: normalizedPhone,
+          address: validatedData.address,
+          fiscalNumber: validatedData.fiscalNumber ?? '',
+          isVatRegistered: validatedData.isVatRegistered,
+          vatNumber: validatedData.vatNumber || '',
+          comment: validatedData.comment || '',
+        };
+
+        if (signUpData.session) {
+          try {
+            await supabase.functions.invoke('send-registration-notification', {
+              body: notificationBody,
+            });
+          } catch (notifyError) {
+            console.error('Failed to send registration notification:', notifyError);
+          }
+        }
+
+        toast({
           title: t('message.registrationSuccess'),
-          description: 'Please check your email to verify your account (if email confirmation is enabled)'
+          description: 'Please check your email to verify your account (if email confirmation is enabled)',
         });
-        navigate('/search');
+        navigate('/pending');
       }
     } catch (err) {
       if (err instanceof z.ZodError) {
@@ -321,7 +343,7 @@ const Auth = () => {
     return (
       <>
         <Header />
-        <div className="min-h-screen flex items-center justify-center bg-secondary p-4 pt-8">
+        <div className="min-h-[calc(100dvh-4rem)] flex items-start sm:items-center justify-center bg-secondary p-4 py-8 sm:py-4">
           <Card className="w-full max-w-md shadow-elevated">
             <CardHeader>
               <CardTitle>{t('auth.setNewPassword')}</CardTitle>
@@ -375,7 +397,7 @@ const Auth = () => {
     return (
       <>
         <Header />
-        <div className="min-h-screen flex items-center justify-center bg-secondary p-4 pt-8">
+        <div className="min-h-[calc(100dvh-4rem)] flex items-start sm:items-center justify-center bg-secondary p-4 py-8 sm:py-4">
           <Card className="w-full max-w-md shadow-elevated">
             <CardHeader>
               <CardTitle>{t('auth.resetPassword')}</CardTitle>
@@ -415,7 +437,7 @@ const Auth = () => {
   return (
     <>
       <Header />
-      <div className="min-h-screen flex items-center justify-center bg-secondary p-4 pt-8">
+      <div className="min-h-[calc(100dvh-4rem)] flex items-start sm:items-center justify-center bg-secondary p-4 py-8 sm:py-4">
         <Card className="w-full max-w-md shadow-elevated">
           <CardHeader>
             <CardTitle>{isLogin ? t('auth.login') : t('auth.register')}</CardTitle>

@@ -43,15 +43,15 @@ const CartTotal = () => {
 
   return (
     <div className="bg-card border-t shadow-elevated p-3 mt-6">
-      <div className="container mx-auto max-w-4xl flex items-center justify-between">
+      <div className="container mx-auto max-w-4xl flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <ShoppingCart className="h-5 w-5 text-primary" />
+          <ShoppingCart className="h-5 w-5 text-primary shrink-0" />
           <div>
             <p className="text-sm text-muted-foreground">{cartCount} {t('cart.items')}</p>
             <p className="text-lg font-bold text-primary">€{cartTotal.toFixed(2)}</p>
           </div>
         </div>
-        <Button onClick={() => navigate('/cart')} className="h-10">
+        <Button onClick={() => navigate('/cart')} className="h-11 w-full sm:w-auto">
           {t('cart.viewCart')}
         </Button>
       </div>

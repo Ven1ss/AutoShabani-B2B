@@ -10,6 +10,7 @@ import { CookieConsentProvider } from "@/contexts/CookieConsentContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
 import BottomNav from "@/components/BottomNav";
+import AppShell from "@/components/AppShell";
 
 const Auth = lazy(() => import("./pages/Auth"));
 const SearchPage = lazy(() => import("./pages/SearchPage"));
@@ -47,7 +48,7 @@ const App = () => (
               <Toaster />
               <Sonner />
               <BrowserRouter>
-              <div className="pb-16 lg:pb-0">
+              <AppShell>
                 <Suspense fallback={<PageLoader />}>
                   <Routes>
                     <Route path="/" element={<Navigate to="/search" replace />} />
@@ -63,7 +64,7 @@ const App = () => (
                     <Route path="*" element={<NotFound />} />
                   </Routes>
                 </Suspense>
-              </div>
+              </AppShell>
               <BottomNav />
             </BrowserRouter>
               <CookieConsentBanner />

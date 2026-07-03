@@ -61,7 +61,7 @@ export function ProductCartButton({
         size="sm"
         variant={inCart ? 'secondary' : 'default'}
         className={cn(
-          'w-full h-8 text-xs',
+          'w-full h-10 text-sm touch-manipulation',
           inCart && 'border-2 border-primary/35 bg-primary/10 text-primary hover:bg-primary/15'
         )}
         onClick={onClick}

@@ -691,25 +691,25 @@ const Search = () => {
           </div>
 
           {/* View Toggle & Filter Controls */}
-          <div className="flex justify-between items-center mt-3">
-            <div className="flex items-center gap-2">
-              <p className="text-sm text-muted-foreground">
+          <div className="flex flex-col gap-2 mt-3 sm:flex-row sm:justify-between sm:items-center">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <p className="text-sm text-muted-foreground shrink-0">
                 {filteredProducts.length} {t('products.products')}
               </p>
               {isFetching && products.length > 0 && (
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-label={t('common.loading')} />
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent shrink-0" aria-label={t('common.loading')} />
               )}
               <ToggleGroup type="single" value={viewMode} onValueChange={(v) => v && setViewMode(v as 'list' | 'grid')}>
-                <ToggleGroupItem value="list" aria-label="List view" className="h-8 w-8 p-0">
+                <ToggleGroupItem value="list" aria-label="List view" className="h-10 w-10 p-0">
                   <List className="h-4 w-4" />
                 </ToggleGroupItem>
-                <ToggleGroupItem value="grid" aria-label="Grid view" className="h-8 w-8 p-0">
+                <ToggleGroupItem value="grid" aria-label="Grid view" className="h-10 w-10 p-0">
                   <Grid className="h-4 w-4" />
                 </ToggleGroupItem>
               </ToggleGroup>
               
               {/* Stock Status Toggle */}
-              <div className="flex items-center gap-2 px-2">
+              <div className="flex items-center gap-2 px-1">
                 <Switch
                   id="show-out-of-stock"
                   checked={showOutOfStock}
@@ -717,7 +717,7 @@ const Search = () => {
                 />
                 <Label 
                   htmlFor="show-out-of-stock" 
-                  className="text-xs text-muted-foreground cursor-pointer whitespace-nowrap"
+                  className="text-xs sm:text-sm text-muted-foreground cursor-pointer"
                 >
                   {t('filters.showOutOfStock')}
                 </Label>
@@ -727,8 +727,8 @@ const Search = () => {
               {isAdmin && (
                 <Button
                   variant="outline"
-                  size="sm"
-                  className="h-8 px-2"
+                  size="icon"
+                  className="h-10 w-10 shrink-0"
                   onClick={() => setHidePrices(!hidePrices)}
                   title={hidePrices ? 'Show prices' : 'Hide prices'}
                 >
@@ -741,7 +741,7 @@ const Search = () => {
             {showFilters && (
               <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
                 <SheetTrigger asChild>
-                  <Button variant="outline" size="sm" className="relative lg:hidden">
+                  <Button variant="outline" size="sm" className="relative lg:hidden h-10 w-full sm:w-auto shrink-0">
                     <Filter className="h-4 w-4 mr-2" />
                     {t('filters.title')}
                     {hasActiveFilters && (
@@ -790,10 +790,11 @@ const Search = () => {
                   const cartQty = getCartQuantity(product.id);
                   return (
                   <Card key={product.id} className={cn('shadow-card hover:shadow-elevated transition-shadow group', inCartCardClass(cartQty > 0))}>
-                    <div className="flex flex-row items-stretch">
+                    <div className="flex flex-col sm:flex-row items-stretch">
+                      <div className="flex flex-row flex-1 min-w-0">
                       {/* Image - Larger */}
                       <div 
-                        className="w-24 h-24 sm:w-32 sm:h-32 flex-shrink-0 bg-muted flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity relative"
+                        className="w-20 h-20 sm:w-32 sm:h-32 flex-shrink-0 bg-muted flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity relative touch-manipulation"
                         onClick={() => setQuickViewProduct(product)}
                       >
                         {product.image_url ? (
@@ -809,7 +810,7 @@ const Search = () => {
                         )}
                         {cartQty > 0 && <InCartBadge quantity={cartQty} />}
                         {/* Quick View Overlay */}
-                        <div className="absolute inset-0 bg-foreground/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <div className="absolute inset-0 bg-foreground/60 opacity-0 group-hover:opacity-100 group-active:opacity-100 sm:group-active:opacity-0 transition-opacity flex items-center justify-center pointer-events-none">
                           <Maximize2 className="h-6 w-6 text-white" />
                         </div>
                       </div>
@@ -818,11 +819,11 @@ const Search = () => {
                       <div className="flex-1 p-3 sm:p-4 min-w-0 overflow-hidden">
                         <div className="flex items-start justify-between gap-2 mb-1">
                           <h3 className="font-bold text-sm sm:text-base break-words whitespace-normal flex-1">{product.name}</h3>
-                          <div className="flex items-center gap-1 flex-shrink-0">
+                          <div className="flex items-center gap-0.5 flex-shrink-0">
                             <Button
                               variant="ghost"
                               size="icon"
-                              className={`h-6 w-6 ${favoriteSet.has(product.id) ? 'text-red-500 hover:text-red-600' : 'text-muted-foreground hover:text-foreground'}`}
+                              className={`h-9 w-9 ${favoriteSet.has(product.id) ? 'text-red-500 hover:text-red-600' : 'text-muted-foreground hover:text-foreground'}`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 toggleFavorite.mutate(product.id);
@@ -834,7 +835,7 @@ const Search = () => {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className={`h-6 w-6 ${comparisonProducts.find(p => p.id === product.id) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
+                              className={`h-9 w-9 ${comparisonProducts.find(p => p.id === product.id) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 toggleComparison(product);
@@ -852,7 +853,7 @@ const Search = () => {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                            className="h-9 w-9 text-muted-foreground hover:text-foreground"
                             onClick={(e) => {
                               e.stopPropagation();
                               copyProductCode(product.code);
@@ -872,7 +873,7 @@ const Search = () => {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-5 w-5 text-muted-foreground hover:text-foreground flex-shrink-0"
+                              className="h-8 w-8 text-muted-foreground hover:text-foreground flex-shrink-0"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 copyOemNumber(product.oem_number);
@@ -893,7 +894,7 @@ const Search = () => {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-5 w-5 text-muted-foreground hover:text-foreground flex-shrink-0"
+                              className="h-8 w-8 text-muted-foreground hover:text-foreground flex-shrink-0"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 copyCrossReference(product.cross_reference_1);
@@ -925,12 +926,13 @@ const Search = () => {
                           </Badge>
                         )}
                       </div>
+                      </div>
 
-                      {/* Price & Actions - Right side */}
-                      <div className="flex flex-col items-center justify-center p-3 sm:p-4 border-l bg-muted/30 min-w-[100px] sm:min-w-[120px]">
+                      {/* Price & Actions */}
+                      <div className="flex flex-row sm:flex-col items-center justify-between sm:justify-center gap-3 p-3 sm:p-4 border-t sm:border-t-0 sm:border-l bg-muted/30 sm:min-w-[120px]">
                         {/* Prices */}
                         {!hidePrices && (
-                          <div className="text-center mb-2">
+                          <div className="text-left sm:text-center">
                             <p className="text-lg sm:text-xl font-bold text-primary">€{product.price.toFixed(2)}</p>
                             {isAdmin && product.purchase_price && (
                               <p className="text-xs text-muted-foreground">Buy: €{product.purchase_price.toFixed(2)}</p>
@@ -942,11 +944,11 @@ const Search = () => {
                         )}
                         
                         {/* Quantity Controls */}
-                        <div className="flex items-center gap-1 mb-2">
+                        <div className="flex items-center gap-1">
                           <Button
                             variant="outline"
                             size="icon"
-                            className="h-7 w-7"
+                            className="h-9 w-9"
                             onClick={() => updateQuantity(product.id, -1, product.stock_quantity)}
                             disabled={getQuantity(product.id) <= 1}
                           >
@@ -958,12 +960,12 @@ const Search = () => {
                             max={product.stock_quantity}
                             value={getQuantity(product.id)}
                             onChange={(e) => setQuantity(product.id, parseInt(e.target.value) || 1, product.stock_quantity)}
-                            className="w-10 text-center h-7 text-sm p-0"
+                            className="w-11 text-center h-9 text-sm p-0"
                           />
                           <Button
                             variant="outline"
                             size="icon"
-                            className="h-7 w-7"
+                            className="h-9 w-9"
                             onClick={() => updateQuantity(product.id, 1, product.stock_quantity)}
                             disabled={getQuantity(product.id) >= product.stock_quantity}
                           >
@@ -977,6 +979,7 @@ const Search = () => {
                           addLabel={t('common.add')}
                           isPending={addToCart.isPending}
                           disabled={product.stock_quantity === 0}
+                          className="w-auto sm:w-full min-w-[120px]"
                           onClick={() => {
                             addToCart.mutate({ productId: product.id, quantity: getQuantity(product.id), stockQuantity: product.stock_quantity });
                             setQuantity(product.id, 1, product.stock_quantity);
@@ -1013,7 +1016,7 @@ const Search = () => {
                       )}
                       {cartQty > 0 && <InCartBadge quantity={cartQty} />}
                       {/* Quick View Overlay */}
-                      <div className="absolute inset-0 bg-foreground/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <div className="absolute inset-0 bg-foreground/60 opacity-0 group-hover:opacity-100 group-active:opacity-100 sm:group-active:opacity-0 transition-opacity flex items-center justify-center pointer-events-none">
                         <Maximize2 className="h-8 w-8 text-white" />
                       </div>
                     </div>
@@ -1021,11 +1024,11 @@ const Search = () => {
                     <CardContent className="p-3">
                       <div className="flex items-start justify-between gap-2 mb-1">
                         <h3 className="font-bold text-sm line-clamp-2 flex-1">{product.name}</h3>
-                        <div className="flex items-center gap-1 flex-shrink-0">
+                        <div className="flex items-center gap-0.5 flex-shrink-0">
                           <Button
                             variant="ghost"
                             size="icon"
-                            className={`h-5 w-5 ${favoriteSet.has(product.id) ? 'text-red-500 hover:text-red-600' : 'text-muted-foreground hover:text-foreground'}`}
+                            className={`h-8 w-8 ${favoriteSet.has(product.id) ? 'text-red-500 hover:text-red-600' : 'text-muted-foreground hover:text-foreground'}`}
                             onClick={(e) => {
                               e.stopPropagation();
                               toggleFavorite.mutate(product.id);
@@ -1037,7 +1040,7 @@ const Search = () => {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className={`h-5 w-5 ${comparisonProducts.find(p => p.id === product.id) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
+                            className={`h-8 w-8 ${comparisonProducts.find(p => p.id === product.id) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
                             onClick={(e) => {
                               e.stopPropagation();
                               toggleComparison(product);
@@ -1055,7 +1058,7 @@ const Search = () => {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-5 w-5 text-muted-foreground hover:text-foreground flex-shrink-0"
+                          className="h-8 w-8 text-muted-foreground hover:text-foreground flex-shrink-0"
                           onClick={(e) => {
                             e.stopPropagation();
                             copyProductCode(product.code);
@@ -1075,7 +1078,7 @@ const Search = () => {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-5 w-5 text-muted-foreground hover:text-foreground flex-shrink-0"
+                            className="h-8 w-8 text-muted-foreground hover:text-foreground flex-shrink-0"
                             onClick={(e) => {
                               e.stopPropagation();
                               copyOemNumber(product.oem_number);
@@ -1096,7 +1099,7 @@ const Search = () => {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-5 w-5 text-muted-foreground hover:text-foreground flex-shrink-0"
+                            className="h-8 w-8 text-muted-foreground hover:text-foreground flex-shrink-0"
                             onClick={(e) => {
                               e.stopPropagation();
                               copyCrossReference(product.cross_reference_1);
@@ -1147,7 +1150,7 @@ const Search = () => {
                         <Button
                           variant="outline"
                           size="icon"
-                          className="h-7 w-7"
+                          className="h-9 w-9"
                           onClick={() => updateQuantity(product.id, -1, product.stock_quantity)}
                           disabled={getQuantity(product.id) <= 1}
                         >
@@ -1159,12 +1162,12 @@ const Search = () => {
                           max={product.stock_quantity}
                           value={getQuantity(product.id)}
                           onChange={(e) => setQuantity(product.id, parseInt(e.target.value) || 1, product.stock_quantity)}
-                          className="flex-1 text-center h-7 text-xs"
+                          className="flex-1 text-center h-9 text-sm"
                         />
                         <Button
                           variant="outline"
                           size="icon"
-                          className="h-7 w-7"
+                          className="h-9 w-9"
                           onClick={() => updateQuantity(product.id, 1, product.stock_quantity)}
                           disabled={getQuantity(product.id) >= product.stock_quantity}
                         >
@@ -1283,7 +1286,7 @@ const Search = () => {
 
       {/* Scroll to Top Button */}
       {showScrollTop && (
-        <div className={`fixed right-4 z-50 ${comparisonProducts.length > 0 ? 'bottom-36 lg:bottom-20' : 'bottom-20 lg:bottom-4'}`}>
+        <div className={`fixed right-4 z-50 lg:bottom-4 ${comparisonProducts.length > 0 ? 'fab-offset-compare lg:bottom-20' : 'fab-offset'}`}>
           <Button
             size="lg"
             variant="secondary"
@@ -1299,7 +1302,7 @@ const Search = () => {
 
       {/* Comparison Floating Button */}
       {comparisonProducts.length > 0 && (
-        <div className="fixed bottom-20 right-4 z-50 lg:bottom-4">
+        <div className="fixed fab-offset right-4 z-50 lg:bottom-4">
           <Button
             size="lg"
             className="rounded-full shadow-lg h-14 w-14 relative"

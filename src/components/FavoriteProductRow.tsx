@@ -64,7 +64,8 @@ export function FavoriteProductRow({
 
   return (
     <Card className={cn('shadow-card hover:shadow-elevated transition-shadow overflow-hidden', inCartCardClass(cartQuantity > 0))}>
-      <div className="flex flex-row items-stretch">
+      <div className="flex flex-col sm:flex-row items-stretch">
+        <div className="flex flex-row flex-1 min-w-0">
         <div className="w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 bg-muted flex items-center justify-center relative">
           {product.image_url ? (
             <img
@@ -88,7 +89,7 @@ export function FavoriteProductRow({
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-red-500 hover:text-red-600 flex-shrink-0"
+              className="h-9 w-9 text-red-500 hover:text-red-600 flex-shrink-0"
               onClick={onRemoveFavorite}
               disabled={isRemovePending}
               title={t('favorites.remove')}
@@ -106,7 +107,7 @@ export function FavoriteProductRow({
             <Button
               variant="ghost"
               size="icon"
-              className="h-6 w-6 text-muted-foreground hover:text-foreground flex-shrink-0"
+              className="h-9 w-9 text-muted-foreground hover:text-foreground flex-shrink-0"
               onClick={copyCode}
               title={t('products.copyCode')}
             >
@@ -143,17 +144,18 @@ export function FavoriteProductRow({
             {product.stock_quantity > 0 ? t('products.inStock') : t('products.outOfStock')}
           </Badge>
         </div>
+        </div>
 
-        <div className="flex flex-col items-center justify-center p-3 sm:p-4 border-l bg-muted/30 min-w-[100px] sm:min-w-[120px]">
-          <p className="text-lg sm:text-xl font-bold text-primary mb-2">
+        <div className="flex flex-row sm:flex-col items-center justify-between sm:justify-center gap-3 p-3 sm:p-4 border-t sm:border-t-0 sm:border-l bg-muted/30 sm:min-w-[120px]">
+          <p className="text-lg sm:text-xl font-bold text-primary">
             €{product.price.toFixed(2)}
           </p>
 
-          <div className="flex items-center gap-1 mb-2">
+          <div className="flex items-center gap-1">
             <Button
               variant="outline"
               size="icon"
-              className="h-7 w-7"
+              className="h-9 w-9"
               onClick={() => onQuantityDelta(-1)}
               disabled={quantity <= 1}
             >
@@ -165,12 +167,12 @@ export function FavoriteProductRow({
               max={product.stock_quantity}
               value={quantity}
               onChange={(e) => onQuantityChange(parseInt(e.target.value) || 1)}
-              className="w-10 text-center h-7 text-sm p-0"
+              className="w-11 text-center h-9 text-sm p-0"
             />
             <Button
               variant="outline"
               size="icon"
-              className="h-7 w-7"
+              className="h-9 w-9"
               onClick={() => onQuantityDelta(1)}
               disabled={quantity >= product.stock_quantity}
             >
@@ -184,6 +186,7 @@ export function FavoriteProductRow({
             disabled={product.stock_quantity === 0}
             isPending={isAddPending}
             addLabel={t('products.addToCart')}
+            className="w-auto sm:w-full min-w-[120px]"
           />
         </div>
       </div>

@@ -21,7 +21,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Users, Package, DollarSign, CheckCircle, XCircle, Plus, Edit, Trash2, Download, Bell, Search, Brain, TrendingUp, FileText } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -57,6 +57,38 @@ const Admin = () => {
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [orderManagementOpen, setOrderManagementOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
+
+  useEffect(() => {
+    if (!user || (!isAdmin && !isViewer)) return;
+
+    const channel = supabase
+      .channel('admin-pending-signups')
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'profiles',
+          filter: 'status=eq.pending',
+        },
+        (payload) => {
+          const companyName = (payload.new as { company_name?: string })?.company_name;
+          queryClient.invalidateQueries({ queryKey: ['pendingUsers'] });
+          queryClient.invalidateQueries({ queryKey: ['adminStats'] });
+          toast({
+            title: t('message.newRegistrationPending'),
+            description: companyName
+              ? `${companyName} — ${t('admin.pendingApprovals')}`
+              : t('admin.pendingApprovals'),
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, isAdmin, isViewer, queryClient, toast, t]);
 
   const { data: stats } = useQuery({
     queryKey: ['adminStats'],

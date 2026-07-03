@@ -1,8 +1,11 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-const ADMIN_EMAIL = Deno.env.get("ADMIN_EMAIL") || "admin@autoshabani.com";
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+const ADMIN_EMAIL = Deno.env.get("ADMIN_EMAIL");
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,23 +39,98 @@ interface RegistrationNotification {
   vatNumber?: string;
 }
 
+async function getAdminEmails(adminClient: ReturnType<typeof createClient>): Promise<string[]> {
+  const emails = new Set<string>();
+
+  if (ADMIN_EMAIL) {
+    emails.add(ADMIN_EMAIL);
+  }
+
+  const { data: adminRoles, error: rolesError } = await adminClient
+    .from('user_roles')
+    .select('user_id')
+    .eq('role', 'admin');
+
+  if (rolesError) {
+    console.error('Failed to load admin roles:', rolesError.message);
+  } else if (adminRoles?.length) {
+    const adminIds = adminRoles.map((row) => row.user_id);
+    const { data: adminProfiles, error: profilesError } = await adminClient
+      .from('profiles')
+      .select('email')
+      .in('id', adminIds);
+
+    if (profilesError) {
+      console.error('Failed to load admin profile emails:', profilesError.message);
+    } else {
+      for (const profile of adminProfiles ?? []) {
+        if (profile.email) emails.add(profile.email);
+      }
+    }
+  }
+
+  return Array.from(emails);
+}
+
+async function authorizeRequest(
+  req: Request,
+  body: RegistrationNotification
+): Promise<{ authorized: boolean; reason?: string }> {
+  const token = extractBearerToken(req.headers.get('Authorization'));
+  if (!token) {
+    return { authorized: false, reason: 'Missing authorization' };
+  }
+
+  if (SUPABASE_SERVICE_ROLE_KEY && token === SUPABASE_SERVICE_ROLE_KEY) {
+    return { authorized: true };
+  }
+
+  const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
+  const { data: { user }, error } = await userClient.auth.getUser();
+  if (error || !user) {
+    return { authorized: false, reason: 'Invalid user session' };
+  }
+
+  const registrantEmail = body.email?.trim().toLowerCase();
+  const sessionEmail = user.email?.trim().toLowerCase();
+  if (!registrantEmail || registrantEmail !== sessionEmail) {
+    return { authorized: false, reason: 'Email mismatch' };
+  }
+
+  return { authorized: true };
+}
+
 const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const token = extractBearerToken(req.headers.get('Authorization'));
-    if (!token || !SUPABASE_SERVICE_ROLE_KEY || token !== SUPABASE_SERVICE_ROLE_KEY) {
-      return new Response(JSON.stringify({ error: 'Forbidden' }), {
+    const data: RegistrationNotification = await req.json();
+    const auth = await authorizeRequest(req, data);
+
+    if (!auth.authorized) {
+      return new Response(JSON.stringify({ error: auth.reason ?? 'Forbidden' }), {
         status: 403,
         headers: { "Content-Type": "application/json", ...corsHeaders },
       });
     }
 
-    const data: RegistrationNotification = await req.json();
+    if (!RESEND_API_KEY) {
+      throw new Error('RESEND_API_KEY is not configured on the edge function');
+    }
 
     console.log("Processing registration notification for:", data.email);
+
+    const adminClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const adminEmails = await getAdminEmails(adminClient);
+
+    if (adminEmails.length === 0) {
+      throw new Error('No admin email recipients configured. Set ADMIN_EMAIL or add admin users with profile emails.');
+    }
 
     const safeCompanyName = escapeHtml(data.companyName);
     const safeFullName = escapeHtml(data.fullName);
@@ -94,7 +172,7 @@ const handler = async (req: Request): Promise<Response> => {
       },
       body: JSON.stringify({
         from: "Auto Shabani <onboarding@resend.dev>",
-        to: [ADMIN_EMAIL],
+        to: adminEmails,
         subject: `Regjistrimi i ri: ${safeCompanyName}`,
         html: htmlContent,
       }),
@@ -108,9 +186,9 @@ const handler = async (req: Request): Promise<Response> => {
 
     const responseData = await emailResponse.json();
 
-    console.log("Admin notification sent successfully:", responseData);
+    console.log("Admin notification sent successfully to:", adminEmails.join(', '));
 
-    return new Response(JSON.stringify(responseData), {
+    return new Response(JSON.stringify({ ...responseData, recipients: adminEmails }), {
       status: 200,
       headers: {
         "Content-Type": "application/json",

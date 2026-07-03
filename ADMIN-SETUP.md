@@ -5,9 +5,105 @@
 So that **Admin → Pending Approvals** shows new signups and you can Approve/Reject from there:
 
 1. [Supabase Dashboard](https://supabase.com/dashboard) → your project → **SQL Editor**.
-2. Open `supabase/migrations/20260228000000_pending_signups_for_admin_approval.sql` from this repo, copy its contents, paste into the SQL Editor, and run it.
+2. Run `supabase/migrations/20260326300000_fix_registration_notifications.sql` from this repo (this supersedes the older pending-signups migration and fixes email + in-app alerts).
 
 After that, every new registration gets `status = 'pending'`, appears in **Admin → Miratime në Pritje (Pending Approvals)**, and you can click **Approve** or **Reject**. Approved users can then log in.
+
+---
+
+## Registration notifications (email + in-app)
+
+New signups notify admins by **email** (Resend) and by an **in-app toast** when you are on the Admin panel.
+
+### 1. Run the migration
+
+In **SQL Editor**, run:
+
+`supabase/migrations/20260326300000_fix_registration_notifications.sql`
+
+### 2. Store secrets in Supabase Vault (required for email from DB trigger)
+
+**Do not use `ALTER DATABASE`** — hosted Supabase returns `permission denied` for `app.settings.*`.
+
+Instead use **Vault**:
+
+#### Option A: Dashboard (easiest)
+
+1. Open [Supabase Dashboard](https://supabase.com/dashboard) → your project.
+2. Go to **Project Settings** → **Vault** (under **Configuration**, or **Integrations → Vault** depending on UI).
+3. Click **Add new secret** and create **two** secrets:
+
+| Secret name (exact) | Secret value |
+|---------------------|--------------|
+| `supabase_project_url` | Your Project URL from **Settings → API**, e.g. `https://nsopdxazbjcopajcylwq.supabase.co` |
+| `service_role_key` | Your **service_role** key from **Settings → API** (click Reveal) |
+
+#### Option B: SQL Editor
+
+Run once (replace the values):
+
+```sql
+SELECT vault.create_secret(
+  'https://nsopdxazbjcopajcylwq.supabase.co',
+  'supabase_project_url',
+  'Project URL for registration email trigger'
+);
+
+SELECT vault.create_secret(
+  'PASTE_YOUR_SERVICE_ROLE_KEY_HERE',
+  'service_role_key',
+  'Service role key for registration email trigger'
+);
+```
+
+Verify secrets exist:
+
+```sql
+SELECT name FROM vault.secrets
+WHERE name IN ('supabase_project_url', 'service_role_key');
+```
+
+### 2b. Run the Vault migration
+
+In **SQL Editor**, also run:
+
+`supabase/migrations/20260326400000_registration_notifications_vault.sql`
+
+This updates the signup trigger to read secrets from Vault instead of database settings.
+
+The **service_role** key is secret — never commit it to Git.
+
+### 3. Edge function secrets
+
+In **Supabase → Edge Functions → send-registration-notification → Secrets**, set:
+
+| Secret | Purpose |
+|--------|---------|
+| `RESEND_API_KEY` | Your Resend API key |
+| `ADMIN_EMAIL` | Your inbox (also receives mail if no admin profile emails exist) |
+
+Redeploy the function after updating code or secrets:
+
+```bash
+supabase functions deploy send-registration-notification
+```
+
+### 4. Verify
+
+```sql
+-- Recent signups should show status = pending
+SELECT email, company_name, status, created_at
+FROM public.profiles
+ORDER BY created_at DESC
+LIMIT 5;
+
+-- DB settings should not be empty
+SHOW app.settings.supabase_url;
+```
+
+Check **Edge Functions → send-registration-notification → Logs** if email still fails. On Resend’s free tier, `onboarding@resend.dev` may only deliver to the email you used to sign up for Resend until you verify your own domain.
+
+**Do not re-apply** `20260227000000_auto_approve_signups.sql` — it auto-approves users and disables the pending approval flow.
 
 ---
 
