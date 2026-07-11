@@ -817,8 +817,8 @@ const Search = () => {
 
                       {/* Product Info - With proper wrapping */}
                       <div className="flex-1 p-3 sm:p-4 min-w-0 overflow-hidden">
-                        <div className="flex items-start justify-between gap-2 mb-1">
-                          <h3 className="font-bold text-sm sm:text-base break-words whitespace-normal flex-1">{product.name}</h3>
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-bold text-sm sm:text-base break-words whitespace-normal flex-1 leading-loose">{product.name}</h3>
                           <div className="flex items-center gap-0.5 flex-shrink-0">
                             <Button
                               variant="ghost"
@@ -846,69 +846,72 @@ const Search = () => {
                             </Button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 mt-1">
-                          <p className="text-xs sm:text-sm text-muted-foreground font-bold">
-                            <span className="text-blue-900">{product.code}</span> • <span className="text-blue-900">{product.brand}</span>
-                          </p>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-9 w-9 text-muted-foreground hover:text-foreground"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              copyProductCode(product.code);
-                            }}
-                            title={t('products.copyCode')}
-                          >
-                            {copiedCode === product.code ? (
-                              <Check className="h-3 w-3 text-green-500" />
-                            ) : (
-                              <Copy className="h-3 w-3" />
-                            )}
-                          </Button>
+                        {/* Meta group: code + OEM stay tight under title; Ref gets extra top margin */}
+                        <div className="mt-1 space-y-0">
+                          <div className="flex items-center gap-2 leading-tight">
+                            <p className="text-xs sm:text-sm text-muted-foreground font-bold leading-tight">
+                              <span className="text-blue-900">{product.code}</span> • <span className="text-blue-900">{product.brand}</span>
+                            </p>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                copyProductCode(product.code);
+                              }}
+                              title={t('products.copyCode')}
+                            >
+                              {copiedCode === product.code ? (
+                                <Check className="h-3 w-3 text-green-500" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </Button>
+                          </div>
+                          {product.oem_number && (
+                            <div className="flex items-center gap-1 leading-tight">
+                              <p className="text-xs text-muted-foreground break-words font-semibold leading-tight">OEM: <span className="text-blue-900">{product.oem_number}</span></p>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-muted-foreground hover:text-foreground flex-shrink-0"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  copyOemNumber(product.oem_number);
+                                }}
+                                title="Copy OEM"
+                              >
+                                {copiedOem === product.oem_number ? (
+                                  <Check className="h-3 w-3 text-green-500" />
+                                ) : (
+                                  <Copy className="h-3 w-3" />
+                                )}
+                              </Button>
+                            </div>
+                          )}
+                          {product.cross_reference_1 && (
+                            <div className="flex items-center gap-1 mt-2.5 leading-tight">
+                              <p className="text-xs text-muted-foreground break-words font-semibold leading-tight">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-muted-foreground hover:text-foreground flex-shrink-0"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  copyCrossReference(product.cross_reference_1);
+                                }}
+                                title="Copy Reference"
+                              >
+                                {copiedRef === product.cross_reference_1 ? (
+                                  <Check className="h-3 w-3 text-green-500" />
+                                ) : (
+                                  <Copy className="h-3 w-3" />
+                                )}
+                              </Button>
+                            </div>
+                          )}
                         </div>
-                        {product.oem_number && (
-                          <div className="flex items-center gap-1 mt-1">
-                            <p className="text-xs text-muted-foreground break-words font-semibold">OEM: <span className="text-blue-900">{product.oem_number}</span></p>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-muted-foreground hover:text-foreground flex-shrink-0"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                copyOemNumber(product.oem_number);
-                              }}
-                              title="Copy OEM"
-                            >
-                              {copiedOem === product.oem_number ? (
-                                <Check className="h-3 w-3 text-green-500" />
-                              ) : (
-                                <Copy className="h-3 w-3" />
-                              )}
-                            </Button>
-                          </div>
-                        )}
-                        {product.cross_reference_1 && (
-                          <div className="flex items-center gap-1 mt-1">
-                            <p className="text-xs text-muted-foreground break-words font-semibold">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-muted-foreground hover:text-foreground flex-shrink-0"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                copyCrossReference(product.cross_reference_1);
-                              }}
-                              title="Copy Reference"
-                            >
-                              {copiedRef === product.cross_reference_1 ? (
-                                <Check className="h-3 w-3 text-green-500" />
-                              ) : (
-                                <Copy className="h-3 w-3" />
-                              )}
-                            </Button>
-                          </div>
-                        )}
                         {/* Stock Badge */}
                         {isAdmin ? (
                           <Badge variant={product.stock_quantity > 0 ? 'default' : 'destructive'} className="text-xs mt-2">
@@ -1022,8 +1025,8 @@ const Search = () => {
                     </div>
 
                     <CardContent className="p-3">
-                      <div className="flex items-start justify-between gap-2 mb-1">
-                        <h3 className="font-bold text-sm line-clamp-2 flex-1">{product.name}</h3>
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-bold text-sm line-clamp-2 flex-1 leading-loose">{product.name}</h3>
                         <div className="flex items-center gap-0.5 flex-shrink-0">
                           <Button
                             variant="ghost"
@@ -1051,70 +1054,71 @@ const Search = () => {
                           </Button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <p className="text-xs text-muted-foreground flex-1 font-bold">
-                          <span className="text-blue-900">{product.code}</span> • <span className="text-blue-900">{product.brand}</span>
-                        </p>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-foreground flex-shrink-0"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            copyProductCode(product.code);
-                          }}
-                          title={t('products.copyCode')}
-                        >
-                          {copiedCode === product.code ? (
-                            <Check className="h-3 w-3 text-green-500" />
-                          ) : (
-                            <Copy className="h-3 w-3" />
-                          )}
-                        </Button>
-                      </div>
-                      {product.oem_number && (
-                        <div className="flex items-center gap-1 mb-1">
-                          <p className="text-xs text-muted-foreground truncate flex-1 font-semibold">OEM: <span className="text-blue-900">{product.oem_number}</span></p>
+                      <div className="mt-1 space-y-0">
+                        <div className="flex items-center gap-2 leading-tight">
+                          <p className="text-xs text-muted-foreground flex-1 font-bold leading-tight">
+                            <span className="text-blue-900">{product.code}</span> • <span className="text-blue-900">{product.brand}</span>
+                          </p>
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-foreground flex-shrink-0"
+                            className="h-7 w-7 text-muted-foreground hover:text-foreground flex-shrink-0"
                             onClick={(e) => {
                               e.stopPropagation();
-                              copyOemNumber(product.oem_number);
+                              copyProductCode(product.code);
                             }}
-                            title="Copy OEM"
+                            title={t('products.copyCode')}
                           >
-                            {copiedOem === product.oem_number ? (
+                            {copiedCode === product.code ? (
                               <Check className="h-3 w-3 text-green-500" />
                             ) : (
                               <Copy className="h-3 w-3" />
                             )}
                           </Button>
                         </div>
-                      )}
-                      {product.cross_reference_1 && (
-                        <div className="flex items-center gap-1 mb-1">
-                          <p className="text-xs text-muted-foreground truncate flex-1 font-semibold">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-foreground flex-shrink-0"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              copyCrossReference(product.cross_reference_1);
-                            }}
-                            title="Copy Reference"
-                          >
-                            {copiedRef === product.cross_reference_1 ? (
-                              <Check className="h-3 w-3 text-green-500" />
-                            ) : (
-                              <Copy className="h-3 w-3" />
-                            )}
-                          </Button>
-                        </div>
-                      )}
-                      
+                        {product.oem_number && (
+                          <div className="flex items-center gap-1 leading-tight">
+                            <p className="text-xs text-muted-foreground truncate flex-1 font-semibold leading-tight">OEM: <span className="text-blue-900">{product.oem_number}</span></p>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-foreground flex-shrink-0"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                copyOemNumber(product.oem_number);
+                              }}
+                              title="Copy OEM"
+                            >
+                              {copiedOem === product.oem_number ? (
+                                <Check className="h-3 w-3 text-green-500" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </Button>
+                          </div>
+                        )}
+                        {product.cross_reference_1 && (
+                          <div className="flex items-center gap-1 mt-2.5 leading-tight">
+                            <p className="text-xs text-muted-foreground truncate flex-1 font-semibold leading-tight">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-foreground flex-shrink-0"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                copyCrossReference(product.cross_reference_1);
+                              }}
+                              title="Copy Reference"
+                            >
+                              {copiedRef === product.cross_reference_1 ? (
+                                <Check className="h-3 w-3 text-green-500" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </Button>
+                          </div>
+                        )}
+                      </div>                      
                       {/* Stock Badge */}
                       {isAdmin ? (
                         <Badge variant={product.stock_quantity > 0 ? 'default' : 'destructive'} className="text-xs mb-2">

@@ -82,8 +82,8 @@ export function FavoriteProductRow({
         </div>
 
         <div className="flex-1 p-3 sm:p-4 min-w-0 overflow-hidden">
-          <div className="flex items-start justify-between gap-2 mb-1">
-            <h3 className="font-bold text-sm sm:text-base break-words whitespace-normal flex-1 line-clamp-2">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="font-bold text-sm sm:text-base break-words whitespace-normal flex-1 line-clamp-2 leading-loose">
               {product.name}
             </h3>
             <Button
@@ -98,38 +98,40 @@ export function FavoriteProductRow({
             </Button>
           </div>
 
-          <div className="flex items-center gap-2 mt-1">
-            <p className="text-xs sm:text-sm text-muted-foreground font-bold">
-              <span className="text-blue-900">{product.code}</span>
-              {' • '}
-              <span className="text-blue-900">{product.brand}</span>
-            </p>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 text-muted-foreground hover:text-foreground flex-shrink-0"
-              onClick={copyCode}
-              title={t('products.copyCode')}
-            >
-              {copiedCode ? (
-                <Check className="h-3 w-3 text-green-500" />
-              ) : (
-                <Copy className="h-3 w-3" />
-              )}
-            </Button>
+          <div className="mt-1 space-y-0">
+            <div className="flex items-center gap-2 leading-tight">
+              <p className="text-xs sm:text-sm text-muted-foreground font-bold leading-tight">
+                <span className="text-blue-900">{product.code}</span>
+                {' • '}
+                <span className="text-blue-900">{product.brand}</span>
+              </p>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-muted-foreground hover:text-foreground flex-shrink-0"
+                onClick={copyCode}
+                title={t('products.copyCode')}
+              >
+                {copiedCode ? (
+                  <Check className="h-3 w-3 text-green-500" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+              </Button>
+            </div>
+
+            {product.oem_number && (
+              <p className="text-xs text-muted-foreground font-semibold break-words leading-tight">
+                OEM: <span className="text-blue-900">{product.oem_number}</span>
+              </p>
+            )}
+
+            {product.cross_reference_1 && (
+              <p className="text-xs text-muted-foreground mt-2.5 font-semibold break-words leading-tight">
+                Ref: <span className="text-blue-900">{product.cross_reference_1}</span>
+              </p>
+            )}
           </div>
-
-          {product.oem_number && (
-            <p className="text-xs text-muted-foreground mt-1 font-semibold break-words">
-              OEM: <span className="text-blue-900">{product.oem_number}</span>
-            </p>
-          )}
-
-          {product.cross_reference_1 && (
-            <p className="text-xs text-muted-foreground mt-1 font-semibold break-words">
-              Ref: <span className="text-blue-900">{product.cross_reference_1}</span>
-            </p>
-          )}
 
           <Badge
             className={cn(
