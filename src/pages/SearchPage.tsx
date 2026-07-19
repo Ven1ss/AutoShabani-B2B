@@ -285,6 +285,18 @@ const Search = () => {
     });
   }, [products, selectedCategory, selectedBrand, priceSort, showOutOfStock]);
 
+  const filteredCategories = useMemo(() => {
+    const q = categoryQuery.trim().toLowerCase();
+    if (!q) return availableCategories;
+    return availableCategories.filter((c: string) => c.toLowerCase().includes(q));
+  }, [availableCategories, categoryQuery]);
+
+  const filteredBrands = useMemo(() => {
+    const q = brandQuery.trim().toLowerCase();
+    if (!q) return availableBrands;
+    return availableBrands.filter((b: string) => b.toLowerCase().includes(q));
+  }, [availableBrands, brandQuery]);
+
   // Pagination
   const totalPages = Math.ceil((filteredProducts?.length || 0) / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -525,18 +537,6 @@ const Search = () => {
   const showBrandFilter = availableBrands.length > 0;
   const hasActiveFilters = selectedCategory !== 'all' || selectedBrand !== 'all' || priceSort !== 'lowest';
   const showFilters = (showCategoryFilter || showBrandFilter);
-
-  const filteredCategories = useMemo(() => {
-    const q = categoryQuery.trim().toLowerCase();
-    if (!q) return availableCategories;
-    return availableCategories.filter((c: string) => c.toLowerCase().includes(q));
-  }, [availableCategories, categoryQuery]);
-
-  const filteredBrands = useMemo(() => {
-    const q = brandQuery.trim().toLowerCase();
-    if (!q) return availableBrands;
-    return availableBrands.filter((b: string) => b.toLowerCase().includes(q));
-  }, [availableBrands, brandQuery]);
 
   // Inline lists (no Popover/portal) so filters work inside the mobile Sheet modal
   const filterContent = (
