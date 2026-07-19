@@ -13,14 +13,11 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Search as SearchIcon, Package, X, Filter, List, Grid, Plus, Minus, ShoppingCart, Eye, EyeOff, Maximize2, Copy, Check, ChevronsUpDown, Heart, GitCompare, ArrowUp } from 'lucide-react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Search as SearchIcon, Package, X, Filter, List, Grid, Plus, Minus, ShoppingCart, Eye, EyeOff, Maximize2, Copy, Check, Heart, GitCompare, ArrowUp } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { ProductSkeletonList, ProductSkeletonGrid } from '@/components/ui/skeleton-card';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from '@/components/ui/pagination';
 import { ProductQuickView } from '@/components/ProductQuickView';
@@ -34,6 +31,23 @@ import { getConsent, getStoredPreferences, setStoredPreferences } from '@/lib/co
 import { useCookieConsent } from '@/contexts/CookieConsentContext';
 
 const HERO_IMAGE_URL = '/hero-auto-parts.jpg';
+
+/** Matches Tailwind `lg` so mobile sheet and desktop sidebar never mount together. */
+function useIsLgUp() {
+  const [isLgUp, setIsLgUp] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
+  );
+
+  useEffect(() => {
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => setIsLgUp(mql.matches);
+    onChange();
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
+
+  return isLgUp;
+}
 
 const Search = () => {
   const { user, isApproved, loading: authLoading, profileLoading, isAdmin, isViewer } = useAuth();
@@ -61,8 +75,9 @@ const Search = () => {
     return true;
   });
   const { allowPreferences } = useCookieConsent();
-  const [categoryOpen, setCategoryOpen] = useState(false);
-  const [brandOpen, setBrandOpen] = useState(false);
+  const isLgUp = useIsLgUp();
+  const [categoryQuery, setCategoryQuery] = useState('');
+  const [brandQuery, setBrandQuery] = useState('');
   const [showHero, setShowHero] = useState(() => {
     // Check if this is an initial load or manual refresh (not navigation)
     const navigationEntry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
@@ -511,143 +526,142 @@ const Search = () => {
   const hasActiveFilters = selectedCategory !== 'all' || selectedBrand !== 'all' || priceSort !== 'lowest';
   const showFilters = (showCategoryFilter || showBrandFilter);
 
-  const FilterContent = () => (
+  const filteredCategories = useMemo(() => {
+    const q = categoryQuery.trim().toLowerCase();
+    if (!q) return availableCategories;
+    return availableCategories.filter((c: string) => c.toLowerCase().includes(q));
+  }, [availableCategories, categoryQuery]);
+
+  const filteredBrands = useMemo(() => {
+    const q = brandQuery.trim().toLowerCase();
+    if (!q) return availableBrands;
+    return availableBrands.filter((b: string) => b.toLowerCase().includes(q));
+  }, [availableBrands, brandQuery]);
+
+  // Inline lists (no Popover/portal) so filters work inside the mobile Sheet modal
+  const filterContent = (
     <div className="space-y-4">
       {showCategoryFilter && (
         <div>
           <h3 className="font-bold mb-2 text-sm">{t('filters.byCategory')}</h3>
-          <Popover open={categoryOpen} onOpenChange={setCategoryOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                role="combobox"
-                aria-expanded={categoryOpen}
-                className="w-full justify-between h-10"
+          <Input
+            value={categoryQuery}
+            onChange={(e) => setCategoryQuery(e.target.value)}
+            placeholder={t('filters.searchCategory') || 'Search category...'}
+            className="h-10 mb-2 text-base"
+          />
+          <div className="max-h-40 overflow-y-auto rounded-md border bg-background overscroll-contain">
+            <button
+              type="button"
+              className={cn(
+                'flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent touch-manipulation',
+                selectedCategory === 'all' && 'bg-accent font-medium'
+              )}
+              onClick={() => setSelectedCategory('all')}
+            >
+              <Check className={cn('h-4 w-4 shrink-0', selectedCategory === 'all' ? 'opacity-100' : 'opacity-0')} />
+              {t('filters.allCategories')} ({availableCategories.length})
+            </button>
+            {filteredCategories.map((category: string) => (
+              <button
+                type="button"
+                key={category}
+                className={cn(
+                  'flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent touch-manipulation',
+                  selectedCategory === category && 'bg-accent font-medium'
+                )}
+                onClick={() => setSelectedCategory(category)}
               >
-                {selectedCategory === 'all'
-                  ? `${t('filters.allCategories')} (${availableCategories.length})`
-                  : selectedCategory}
-                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-[200px] p-0" align="start" side="bottom">
-              <Command>
-                <CommandInput placeholder={t('filters.searchCategory') || 'Search category...'} />
-                <CommandList>
-                  <CommandEmpty>{t('filters.noCategoryFound') || 'No category found.'}</CommandEmpty>
-                  <CommandGroup>
-                    <CommandItem
-                      value="all"
-                      onSelect={() => {
-                        setSelectedCategory('all');
-                        setCategoryOpen(false);
-                      }}
-                    >
-                      <Check
-                        className={`mr-2 h-4 w-4 ${selectedCategory === 'all' ? 'opacity-100' : 'opacity-0'}`}
-                      />
-                      {t('filters.allCategories')} ({availableCategories.length})
-                    </CommandItem>
-                    {availableCategories.map((category: string) => (
-                      <CommandItem
-                        key={category}
-                        value={category}
-                        onSelect={() => {
-                          setSelectedCategory(category);
-                          setCategoryOpen(false);
-                        }}
-                      >
-                        <Check
-                          className={`mr-2 h-4 w-4 ${selectedCategory === category ? 'opacity-100' : 'opacity-0'}`}
-                        />
-                        {category}
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
-            </PopoverContent>
-          </Popover>
+                <Check className={cn('h-4 w-4 shrink-0', selectedCategory === category ? 'opacity-100' : 'opacity-0')} />
+                {category}
+              </button>
+            ))}
+            {filteredCategories.length === 0 && (
+              <p className="px-3 py-2 text-sm text-muted-foreground">{t('filters.noCategoryFound') || 'No category found.'}</p>
+            )}
+          </div>
         </div>
       )}
 
       {showBrandFilter && (
         <div>
           <h3 className="font-bold mb-2 text-sm">{t('filters.byBrand')}</h3>
-          <Popover open={brandOpen} onOpenChange={setBrandOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                role="combobox"
-                aria-expanded={brandOpen}
-                className="w-full justify-between h-10"
+          <Input
+            value={brandQuery}
+            onChange={(e) => setBrandQuery(e.target.value)}
+            placeholder={t('filters.searchBrand') || 'Search brand...'}
+            className="h-10 mb-2 text-base"
+          />
+          <div className="max-h-40 overflow-y-auto rounded-md border bg-background overscroll-contain">
+            <button
+              type="button"
+              className={cn(
+                'flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent touch-manipulation',
+                selectedBrand === 'all' && 'bg-accent font-medium'
+              )}
+              onClick={() => setSelectedBrand('all')}
+            >
+              <Check className={cn('h-4 w-4 shrink-0', selectedBrand === 'all' ? 'opacity-100' : 'opacity-0')} />
+              {t('filters.allBrands')} ({availableBrands.length})
+            </button>
+            {filteredBrands.map((brand: string) => (
+              <button
+                type="button"
+                key={brand}
+                className={cn(
+                  'flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent touch-manipulation',
+                  selectedBrand === brand && 'bg-accent font-medium'
+                )}
+                onClick={() => setSelectedBrand(brand)}
               >
-                {selectedBrand === 'all'
-                  ? `${t('filters.allBrands')} (${availableBrands.length})`
-                  : selectedBrand}
-                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-[200px] p-0" align="start" side="bottom">
-              <Command>
-                <CommandInput placeholder={t('filters.searchBrand') || 'Search brand...'} />
-                <CommandList>
-                  <CommandEmpty>{t('filters.noBrandFound') || 'No brand found.'}</CommandEmpty>
-                  <CommandGroup>
-                    <CommandItem
-                      value="all"
-                      onSelect={() => {
-                        setSelectedBrand('all');
-                        setBrandOpen(false);
-                      }}
-                    >
-                      <Check
-                        className={`mr-2 h-4 w-4 ${selectedBrand === 'all' ? 'opacity-100' : 'opacity-0'}`}
-                      />
-                      {t('filters.allBrands')} ({availableBrands.length})
-                    </CommandItem>
-                    {availableBrands.map((brand: string) => (
-                      <CommandItem
-                        key={brand}
-                        value={brand}
-                        onSelect={() => {
-                          setSelectedBrand(brand);
-                          setBrandOpen(false);
-                        }}
-                      >
-                        <Check
-                          className={`mr-2 h-4 w-4 ${selectedBrand === brand ? 'opacity-100' : 'opacity-0'}`}
-                        />
-                        {brand}
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
-            </PopoverContent>
-          </Popover>
+                <Check className={cn('h-4 w-4 shrink-0', selectedBrand === brand ? 'opacity-100' : 'opacity-0')} />
+                {brand}
+              </button>
+            ))}
+            {filteredBrands.length === 0 && (
+              <p className="px-3 py-2 text-sm text-muted-foreground">{t('filters.noBrandFound') || 'No brand found.'}</p>
+            )}
+          </div>
         </div>
       )}
 
       {products.length > 0 && (
         <div>
           <h3 className="font-bold mb-2 text-sm">{t('filters.sortByPrice')}</h3>
-          <Select value={priceSort} onValueChange={(value) => setPriceSort(value as 'lowest' | 'highest')}>
-            <SelectTrigger className="h-10">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="lowest">{t('filters.priceLowestToHighest')}</SelectItem>
-              <SelectItem value="highest">{t('filters.priceHighestToLowest')}</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="grid grid-cols-1 gap-2">
+            <button
+              type="button"
+              className={cn(
+                'w-full rounded-md border px-3 py-2.5 text-left text-sm touch-manipulation',
+                priceSort === 'lowest' ? 'border-primary bg-primary/10 font-medium' : 'bg-background hover:bg-accent'
+              )}
+              onClick={() => setPriceSort('lowest')}
+            >
+              {t('filters.priceLowestToHighest')}
+            </button>
+            <button
+              type="button"
+              className={cn(
+                'w-full rounded-md border px-3 py-2.5 text-left text-sm touch-manipulation',
+                priceSort === 'highest' ? 'border-primary bg-primary/10 font-medium' : 'bg-background hover:bg-accent'
+              )}
+              onClick={() => setPriceSort('highest')}
+            >
+              {t('filters.priceHighestToLowest')}
+            </button>
+          </div>
         </div>
       )}
 
-      <Button 
-        variant="outline" 
-        className="w-full" 
-        onClick={resetFilters}
+      <Button
+        variant="outline"
+        className="w-full"
+        onClick={() => {
+          resetFilters();
+          setCategoryQuery('');
+          setBrandQuery('');
+          setFiltersOpen(false);
+        }}
       >
         <X className="h-4 w-4 mr-2" />
         {t('filters.reset')}
@@ -738,10 +752,19 @@ const Search = () => {
             </div>
 
             {/* Mobile Filter Button */}
-            {showFilters && (
-              <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+            {showFilters && !isLgUp && (
+              <Sheet
+                open={filtersOpen}
+                onOpenChange={(open) => {
+                  setFiltersOpen(open);
+                  if (!open) {
+                    setCategoryQuery('');
+                    setBrandQuery('');
+                  }
+                }}
+              >
                 <SheetTrigger asChild>
-                  <Button variant="outline" size="sm" className="relative lg:hidden h-10 w-full sm:w-auto shrink-0">
+                  <Button variant="outline" size="sm" className="relative h-10 w-full sm:w-auto shrink-0">
                     <Filter className="h-4 w-4 mr-2" />
                     {t('filters.title')}
                     {hasActiveFilters && (
@@ -749,13 +772,15 @@ const Search = () => {
                     )}
                   </Button>
                 </SheetTrigger>
-                <SheetContent side="bottom" className="h-auto max-h-[80vh]">
-                <SheetHeader>
-                  <SheetTitle>{t('filters.title')}</SheetTitle>
+                <SheetContent
+                  side="bottom"
+                  className="h-auto max-h-[85vh] overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+                  onOpenAutoFocus={(e) => e.preventDefault()}
+                >
+                  <SheetHeader>
+                    <SheetTitle>{t('filters.title')}</SheetTitle>
                   </SheetHeader>
-                  <div className="mt-4">
-                    <FilterContent />
-                  </div>
+                  <div className="mt-4">{filterContent}</div>
                 </SheetContent>
               </Sheet>
             )}
@@ -764,11 +789,11 @@ const Search = () => {
 
         <div className="flex flex-col lg:flex-row gap-4">
           {/* Desktop Filters Sidebar */}
-          {showFilters && (
-            <aside className="hidden lg:block w-64 flex-shrink-0">
+          {showFilters && isLgUp && (
+            <aside className="w-64 flex-shrink-0">
               <Card className="shadow-card sticky top-20">
                 <CardContent className="pt-6">
-                  <FilterContent />
+                  {filterContent}
                 </CardContent>
               </Card>
             </aside>
