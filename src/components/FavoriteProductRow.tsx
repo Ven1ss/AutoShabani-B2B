@@ -66,13 +66,13 @@ export function FavoriteProductRow({
     <Card className={cn('shadow-card hover:shadow-elevated transition-shadow overflow-hidden', inCartCardClass(cartQuantity > 0))}>
       <div className="flex flex-col sm:flex-row items-stretch">
         <div className="flex flex-row flex-1 min-w-0">
-        <div className="w-24 sm:w-32 self-stretch flex-shrink-0 bg-muted flex items-center justify-center relative overflow-hidden">
+        <div className="w-36 sm:w-48 self-stretch flex-shrink-0 bg-muted flex items-center justify-center relative overflow-hidden">
           {product.image_url ? (
             <img
               src={getImageUrlWithFilename(product.image_url, product.code, product.brand)}
               alt={product.name}
               data-filename={`autoshabani+${product.code}+${product.brand}`}
-              className="absolute inset-0 w-full h-full object-cover"
+              className="absolute inset-0 w-full h-full object-contain p-1"
               loading="lazy"
             />
           ) : (

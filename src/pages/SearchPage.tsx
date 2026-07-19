@@ -792,9 +792,9 @@ const Search = () => {
                   <Card key={product.id} className={cn('shadow-card hover:shadow-elevated transition-shadow group', inCartCardClass(cartQty > 0))}>
                     <div className="flex flex-col sm:flex-row items-stretch">
                       <div className="flex flex-row flex-1 min-w-0">
-                      {/* Image - stretch to full card height */}
+                      {/* Image - wider frame, full product visible */}
                       <div 
-                        className="w-24 sm:w-32 self-stretch flex-shrink-0 bg-muted flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity relative touch-manipulation overflow-hidden"
+                        className="w-36 sm:w-48 self-stretch flex-shrink-0 bg-muted flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity relative touch-manipulation overflow-hidden"
                         onClick={() => setQuickViewProduct(product)}
                       >
                         {product.image_url ? (
@@ -802,7 +802,7 @@ const Search = () => {
                             src={getImageUrlWithFilename(product.image_url, product.code, product.brand)} 
                             alt={product.name}
                             data-filename={`autoshabani+${product.code}+${product.brand}`}
-                            className="absolute inset-0 w-full h-full object-cover" 
+                            className="absolute inset-0 w-full h-full object-contain p-1" 
                             loading="lazy"
                           />
                         ) : (
