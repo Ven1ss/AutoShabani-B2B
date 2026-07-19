@@ -792,9 +792,9 @@ const Search = () => {
                   <Card key={product.id} className={cn('shadow-card hover:shadow-elevated transition-shadow group', inCartCardClass(cartQty > 0))}>
                     <div className="flex flex-col sm:flex-row items-stretch">
                       <div className="flex flex-row flex-1 min-w-0">
-                      {/* Image - Larger */}
+                      {/* Image - stretch to full card height */}
                       <div 
-                        className="w-20 h-20 sm:w-32 sm:h-32 flex-shrink-0 bg-muted flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity relative touch-manipulation"
+                        className="w-24 sm:w-32 self-stretch flex-shrink-0 bg-muted flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity relative touch-manipulation overflow-hidden"
                         onClick={() => setQuickViewProduct(product)}
                       >
                         {product.image_url ? (
@@ -802,7 +802,7 @@ const Search = () => {
                             src={getImageUrlWithFilename(product.image_url, product.code, product.brand)} 
                             alt={product.name}
                             data-filename={`autoshabani+${product.code}+${product.brand}`}
-                            className="w-full h-full object-contain" 
+                            className="absolute inset-0 w-full h-full object-cover" 
                             loading="lazy"
                           />
                         ) : (
@@ -815,47 +815,46 @@ const Search = () => {
                         </div>
                       </div>
 
-                      {/* Product Info - With proper wrapping */}
-                      <div className="flex-1 p-3 sm:p-4 min-w-0 overflow-hidden">
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="font-bold text-sm sm:text-base break-words whitespace-normal flex-1 leading-loose">{product.name}</h3>
-                          <div className="flex items-center gap-0.5 flex-shrink-0">
+                      {/* Product Info */}
+                      <div className="flex-1 px-3 py-2.5 sm:px-4 sm:py-3 min-w-0 overflow-hidden">
+                        <div className="flex items-start justify-between gap-1">
+                          <h3 className="font-bold text-sm sm:text-base break-words whitespace-normal flex-1 leading-snug">{product.name}</h3>
+                          <div className="flex items-center gap-0 flex-shrink-0 -mt-0.5">
                             <Button
                               variant="ghost"
                               size="icon"
-                              className={`h-9 w-9 ${favoriteSet.has(product.id) ? 'text-red-500 hover:text-red-600' : 'text-muted-foreground hover:text-foreground'}`}
+                              className={`h-8 w-8 ${favoriteSet.has(product.id) ? 'text-red-500 hover:text-red-600' : 'text-muted-foreground hover:text-foreground'}`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 toggleFavorite.mutate(product.id);
                               }}
                               title={favoriteSet.has(product.id) ? (t('favorites.remove') || 'Remove from favorites') : (t('favorites.add') || 'Add to favorites')}
                             >
-                              <Heart className={`h-3 w-3 ${favoriteSet.has(product.id) ? 'fill-current' : ''}`} />
+                              <Heart className={`h-3.5 w-3.5 ${favoriteSet.has(product.id) ? 'fill-current' : ''}`} />
                             </Button>
                             <Button
                               variant="ghost"
                               size="icon"
-                              className={`h-9 w-9 ${comparisonProducts.find(p => p.id === product.id) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
+                              className={`h-8 w-8 ${comparisonProducts.find(p => p.id === product.id) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 toggleComparison(product);
                               }}
                               title={comparisonProducts.find(p => p.id === product.id) ? (t('comparison.remove') || 'Remove from comparison') : (t('comparison.add') || 'Add to comparison')}
                             >
-                              <GitCompare className={`h-3 w-3 ${comparisonProducts.find(p => p.id === product.id) ? 'fill-current' : ''}`} />
+                              <GitCompare className={`h-3.5 w-3.5 ${comparisonProducts.find(p => p.id === product.id) ? 'fill-current' : ''}`} />
                             </Button>
                           </div>
                         </div>
-                        {/* Meta group: code + OEM stay tight under title; Ref gets extra top margin */}
-                        <div className="mt-1 space-y-0">
-                          <div className="flex items-center gap-2 leading-tight">
-                            <p className="text-xs sm:text-sm text-muted-foreground font-bold leading-tight">
+                        <div className="mt-0.5 space-y-0">
+                          <div className="flex items-center gap-1 leading-none min-h-[1.25rem]">
+                            <p className="text-xs sm:text-sm text-muted-foreground font-bold leading-snug">
                               <span className="text-blue-900">{product.code}</span> • <span className="text-blue-900">{product.brand}</span>
                             </p>
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                              className="h-6 w-6 text-muted-foreground hover:text-foreground"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 copyProductCode(product.code);
@@ -870,12 +869,12 @@ const Search = () => {
                             </Button>
                           </div>
                           {product.oem_number && (
-                            <div className="flex items-center gap-1 leading-tight">
-                              <p className="text-xs text-muted-foreground break-words font-semibold leading-tight">OEM: <span className="text-blue-900">{product.oem_number}</span></p>
+                            <div className="flex items-center gap-1 leading-none min-h-[1.25rem]">
+                              <p className="text-xs text-muted-foreground break-words font-semibold leading-snug">OEM: <span className="text-blue-900">{product.oem_number}</span></p>
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-foreground flex-shrink-0"
+                                className="h-6 w-6 text-muted-foreground hover:text-foreground flex-shrink-0"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   copyOemNumber(product.oem_number);
@@ -891,12 +890,12 @@ const Search = () => {
                             </div>
                           )}
                           {product.cross_reference_1 && (
-                            <div className="flex items-center gap-1 mt-2.5 leading-tight">
-                              <p className="text-xs text-muted-foreground break-words font-semibold leading-tight">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
+                            <div className="flex items-center gap-1 leading-none min-h-[1.25rem] mt-1">
+                              <p className="text-xs text-muted-foreground break-words font-semibold leading-snug">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-foreground flex-shrink-0"
+                                className="h-6 w-6 text-muted-foreground hover:text-foreground flex-shrink-0"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   copyCrossReference(product.cross_reference_1);
@@ -914,12 +913,12 @@ const Search = () => {
                         </div>
                         {/* Stock Badge */}
                         {isAdmin ? (
-                          <Badge variant={product.stock_quantity > 0 ? 'default' : 'destructive'} className="text-xs mt-2">
+                          <Badge variant={product.stock_quantity > 0 ? 'default' : 'destructive'} className="text-xs mt-1.5">
                             {product.stock_quantity > 0 ? `${t('products.inStock')} (${product.stock_quantity})` : t('products.outOfStock')}
                           </Badge>
                         ) : (
                           <Badge 
-                            className={`text-xs mt-2 ${
+                            className={`text-xs mt-1.5 ${
                               product.stock_quantity > 1 ? 'bg-green-500 hover:bg-green-600' : 
                               product.stock_quantity === 1 ? 'bg-yellow-500 hover:bg-yellow-600' : 
                               'bg-red-500 hover:bg-red-600'
@@ -1026,7 +1025,7 @@ const Search = () => {
 
                     <CardContent className="p-3">
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-bold text-sm line-clamp-2 flex-1 leading-loose">{product.name}</h3>
+                        <h3 className="font-bold text-sm line-clamp-2 flex-1 leading-snug">{product.name}</h3>
                         <div className="flex items-center gap-0.5 flex-shrink-0">
                           <Button
                             variant="ghost"
@@ -1098,7 +1097,7 @@ const Search = () => {
                           </div>
                         )}
                         {product.cross_reference_1 && (
-                          <div className="flex items-center gap-1 mt-2.5 leading-tight">
+                          <div className="flex items-center gap-1 mt-1 leading-tight">
                             <p className="text-xs text-muted-foreground truncate flex-1 font-semibold leading-tight">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
                             <Button
                               variant="ghost"

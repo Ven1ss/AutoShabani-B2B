@@ -66,13 +66,13 @@ export function FavoriteProductRow({
     <Card className={cn('shadow-card hover:shadow-elevated transition-shadow overflow-hidden', inCartCardClass(cartQuantity > 0))}>
       <div className="flex flex-col sm:flex-row items-stretch">
         <div className="flex flex-row flex-1 min-w-0">
-        <div className="w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 bg-muted flex items-center justify-center relative">
+        <div className="w-24 sm:w-32 self-stretch flex-shrink-0 bg-muted flex items-center justify-center relative overflow-hidden">
           {product.image_url ? (
             <img
               src={getImageUrlWithFilename(product.image_url, product.code, product.brand)}
               alt={product.name}
               data-filename={`autoshabani+${product.code}+${product.brand}`}
-              className="w-full h-full object-contain"
+              className="absolute inset-0 w-full h-full object-cover"
               loading="lazy"
             />
           ) : (
@@ -81,26 +81,26 @@ export function FavoriteProductRow({
           {cartQuantity > 0 && <InCartBadge quantity={cartQuantity} />}
         </div>
 
-        <div className="flex-1 p-3 sm:p-4 min-w-0 overflow-hidden">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="font-bold text-sm sm:text-base break-words whitespace-normal flex-1 line-clamp-2 leading-loose">
+        <div className="flex-1 px-3 py-2.5 sm:px-4 sm:py-3 min-w-0 overflow-hidden">
+          <div className="flex items-start justify-between gap-1">
+            <h3 className="font-bold text-sm sm:text-base break-words whitespace-normal flex-1 line-clamp-2 leading-snug">
               {product.name}
             </h3>
             <Button
               variant="ghost"
               size="icon"
-              className="h-9 w-9 text-red-500 hover:text-red-600 flex-shrink-0"
+              className="h-8 w-8 text-red-500 hover:text-red-600 flex-shrink-0 -mt-0.5"
               onClick={onRemoveFavorite}
               disabled={isRemovePending}
               title={t('favorites.remove')}
             >
-              <Heart className="h-4 w-4 fill-current" />
+              <Heart className="h-3.5 w-3.5 fill-current" />
             </Button>
           </div>
 
-          <div className="mt-1 space-y-0">
-            <div className="flex items-center gap-2 leading-tight">
-              <p className="text-xs sm:text-sm text-muted-foreground font-bold leading-tight">
+          <div className="mt-0.5 space-y-0">
+            <div className="flex items-center gap-1 leading-none min-h-[1.25rem]">
+              <p className="text-xs sm:text-sm text-muted-foreground font-bold leading-snug">
                 <span className="text-blue-900">{product.code}</span>
                 {' • '}
                 <span className="text-blue-900">{product.brand}</span>
@@ -108,7 +108,7 @@ export function FavoriteProductRow({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7 text-muted-foreground hover:text-foreground flex-shrink-0"
+                className="h-6 w-6 text-muted-foreground hover:text-foreground flex-shrink-0"
                 onClick={copyCode}
                 title={t('products.copyCode')}
               >
@@ -121,13 +121,13 @@ export function FavoriteProductRow({
             </div>
 
             {product.oem_number && (
-              <p className="text-xs text-muted-foreground font-semibold break-words leading-tight">
+              <p className="text-xs text-muted-foreground font-semibold break-words leading-snug min-h-[1.25rem]">
                 OEM: <span className="text-blue-900">{product.oem_number}</span>
               </p>
             )}
 
             {product.cross_reference_1 && (
-              <p className="text-xs text-muted-foreground mt-2.5 font-semibold break-words leading-tight">
+              <p className="text-xs text-muted-foreground mt-1 font-semibold break-words leading-snug min-h-[1.25rem]">
                 Ref: <span className="text-blue-900">{product.cross_reference_1}</span>
               </p>
             )}
@@ -135,7 +135,7 @@ export function FavoriteProductRow({
 
           <Badge
             className={cn(
-              'text-xs mt-2',
+              'text-xs mt-1.5',
               product.stock_quantity > 1
                 ? 'bg-green-500 hover:bg-green-600'
                 : product.stock_quantity === 1
