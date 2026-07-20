@@ -4,7 +4,7 @@ const PRODUCT_COLUMNS =
   'id, name, code, oem_number, brand, cross_reference_1, cross_reference_2, category, price, purchase_price, stock_quantity, image_url, created_at, updated_at';
 
 const ADMIN_BROWSE_LIMIT = 80;
-const FILTERED_RESULT_LIMIT = 5000;
+const PAGE_SIZE = 1000;
 
 function sanitizePostgrestTerm(term: string): string {
   return term.replace(/[,()%]/g, '').trim();
@@ -14,6 +14,55 @@ function normalizeFilterValue(value?: string | null): string | null {
   if (!value || value === 'all') return null;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeBrandList(brands?: string[] | string | null): string[] {
+  if (!brands) return [];
+  const list = Array.isArray(brands) ? brands : [brands];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const brand of list) {
+    const trimmed = brand?.trim();
+    if (!trimmed || trimmed === 'all') continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
+
+function brandsMatch(productBrand: string | null | undefined, filterBrand: string): boolean {
+  return (productBrand ?? '').trim().toLowerCase() === filterBrand.trim().toLowerCase();
+}
+
+function brandInList(productBrand: string | null | undefined, filterBrands: string[]): boolean {
+  if (filterBrands.length === 0) return true;
+  return filterBrands.some((b) => brandsMatch(productBrand, b));
+}
+
+function categoriesMatch(productCategory: string | null | undefined, filterCategory: string): boolean {
+  return (productCategory ?? '').trim().toLowerCase() === filterCategory.trim().toLowerCase();
+}
+
+/** Fetch all pages from a Supabase query builder (avoids silent 1000-row truncation). */
+async function fetchAllPages(
+  buildQuery: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: any }>
+): Promise<any[]> {
+  const all: any[] = [];
+  let from = 0;
+
+  for (;;) {
+    const to = from + PAGE_SIZE - 1;
+    const { data, error } = await buildQuery(from, to);
+    if (error) throw error;
+    const rows = data ?? [];
+    all.push(...rows);
+    if (rows.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+  }
+
+  return all;
 }
 
 /** Admin/viewer browse without a search term or filters */
@@ -42,22 +91,44 @@ async function fetchProductsBySearch(term: string) {
   return data ?? [];
 }
 
+/** Direct table fetch by brands/category for admins/viewers (paginated, trim/case-insensitive). */
+async function fetchAdminFiltered(options: {
+  brands: string[];
+  category: string | null;
+}) {
+  const { brands, category } = options;
+
+  const all = await fetchAllPages(async (from, to) =>
+    supabase
+      .from('products')
+      .select(PRODUCT_COLUMNS)
+      .order('id', { ascending: true })
+      .range(from, to)
+  );
+
+  return all.filter((p) => {
+    if (!brandInList(p.brand, brands)) return false;
+    if (category && !categoriesMatch(p.category, category)) return false;
+    return true;
+  });
+}
+
 /**
  * Server-side brand/category/search filter — returns ALL matching products.
- * Falls back to direct admin query or browse+client filter if RPC is missing.
+ * Falls back to paginated admin query if RPC is missing.
  */
 async function fetchFilteredProducts(options: {
   searchTerm: string;
-  brand: string | null;
+  brands: string[];
   category: string | null;
   isAdmin: boolean;
   isViewer: boolean;
 }) {
-  const { searchTerm, brand, category, isAdmin, isViewer } = options;
+  const { searchTerm, brands, category, isAdmin, isViewer } = options;
 
   const { data, error } = await supabase.rpc('filter_products_secure', {
     p_search_term: searchTerm || null,
-    p_brand: brand,
+    p_brands: brands.length > 0 ? brands : null,
     p_category: category,
   });
 
@@ -65,43 +136,40 @@ async function fetchFilteredProducts(options: {
     return data ?? [];
   }
 
-  // Fallback if migration not applied yet
   console.warn('filter_products_secure unavailable, using fallback:', error.message);
 
-  if (isAdmin || isViewer) {
-    let query = supabase.from('products').select(PRODUCT_COLUMNS);
-    if (brand) query = query.eq('brand', brand);
-    if (category) query = query.eq('category', category);
-    if (searchTerm) {
-      // Approximate: fetch by search RPC then exact-filter brand/category
-      const searched = await fetchProductsBySearch(searchTerm);
-      return searched.filter((p) => {
-        if (brand && p.brand !== brand) return false;
-        if (category && p.category !== category) return false;
-        return true;
-      });
-    }
-    const { data: rows, error: qError } = await query
-      .order('price', { ascending: true })
-      .limit(FILTERED_RESULT_LIMIT);
-    if (qError) throw qError;
-    return rows ?? [];
+  if ((isAdmin || isViewer) && !searchTerm) {
+    return fetchAdminFiltered({ brands, category });
   }
 
-  // Approved user fallback
+  if ((isAdmin || isViewer) && searchTerm) {
+    const searched = await fetchProductsBySearch(searchTerm);
+    return searched.filter((p) => {
+      if (!brandInList(p.brand, brands)) return false;
+      if (category && !categoriesMatch(p.category, category)) return false;
+      return true;
+    });
+  }
+
+  if (brands.length === 1 && !searchTerm && !category) {
+    const searched = await fetchProductsBySearch(brands[0]);
+    const matched = searched.filter((p) => brandsMatch(p.brand, brands[0]));
+    if (matched.length > 0) return matched;
+  }
+
   if (searchTerm) {
     const searched = await fetchProductsBySearch(searchTerm);
     return searched.filter((p) => {
-      if (brand && p.brand !== brand) return false;
-      if (category && p.category !== category) return false;
+      if (!brandInList(p.brand, brands)) return false;
+      if (category && !categoriesMatch(p.category, category)) return false;
       return true;
     });
   }
 
   const all = await fetchApprovedBrowse();
   return all.filter((p) => {
-    if (brand && p.brand !== brand) return false;
-    if (category && p.category !== category) return false;
+    if (!brandInList(p.brand, brands)) return false;
+    if (category && !categoriesMatch(p.category, category)) return false;
     return true;
   });
 }
@@ -109,6 +177,7 @@ async function fetchFilteredProducts(options: {
 export async function fetchCatalogProducts(options: {
   searchTerm: string;
   brand?: string;
+  brands?: string[];
   category?: string;
   isAdmin: boolean;
   isViewer: boolean;
@@ -116,19 +185,18 @@ export async function fetchCatalogProducts(options: {
 }) {
   const { searchTerm, isAdmin, isViewer, isApproved } = options;
   const term = sanitizePostgrestTerm(searchTerm);
-  const brand = normalizeFilterValue(options.brand);
+  const brands = normalizeBrandList(options.brands?.length ? options.brands : options.brand);
   const category = normalizeFilterValue(options.category);
-  const hasFilters = !!brand || !!category;
+  const hasFilters = brands.length > 0 || !!category;
 
   if (!isApproved && !isAdmin && !isViewer) {
     return [];
   }
 
-  // Any brand/category filter (with or without search) must hit the server
   if (hasFilters) {
     return fetchFilteredProducts({
       searchTerm: term,
-      brand,
+      brands,
       category,
       isAdmin,
       isViewer,
@@ -166,22 +234,45 @@ export async function fetchCatalogFilterOptions(options: {
     };
   }
 
-  // Fallback if migration not applied
   if (isAdmin || isViewer) {
-    const { data: rows, error: qError } = await supabase
-      .from('products')
-      .select('brand, category')
-      .limit(FILTERED_RESULT_LIMIT);
-    if (qError) throw qError;
-    const brands = [...new Set((rows ?? []).map((r) => r.brand).filter(Boolean))].sort() as string[];
-    const categories = [...new Set((rows ?? []).map((r) => r.category).filter(Boolean))].sort() as string[];
-    return { brands, categories };
+    const rows = await fetchAllPages(async (from, to) =>
+      supabase.from('products').select('brand, category').range(from, to)
+    );
+    const brandMap = new Map<string, string>();
+    const categoryMap = new Map<string, string>();
+    for (const r of rows) {
+      if (r.brand?.trim()) {
+        const key = r.brand.trim().toLowerCase();
+        if (!brandMap.has(key)) brandMap.set(key, r.brand.trim());
+      }
+      if (r.category?.trim()) {
+        const key = r.category.trim().toLowerCase();
+        if (!categoryMap.has(key)) categoryMap.set(key, r.category.trim());
+      }
+    }
+    return {
+      brands: [...brandMap.values()].sort((a, b) => a.localeCompare(b)),
+      categories: [...categoryMap.values()].sort((a, b) => a.localeCompare(b)),
+    };
   }
 
   const all = await fetchApprovedBrowse();
-  const brands = [...new Set(all.map((p) => p.brand).filter(Boolean))].sort() as string[];
-  const categories = [...new Set(all.map((p) => p.category).filter(Boolean))].sort() as string[];
-  return { brands, categories };
+  const brandMap = new Map<string, string>();
+  const categoryMap = new Map<string, string>();
+  for (const p of all) {
+    if (p.brand?.trim()) {
+      const key = p.brand.trim().toLowerCase();
+      if (!brandMap.has(key)) brandMap.set(key, p.brand.trim());
+    }
+    if (p.category?.trim()) {
+      const key = p.category.trim().toLowerCase();
+      if (!categoryMap.has(key)) categoryMap.set(key, p.category.trim());
+    }
+  }
+  return {
+    brands: [...brandMap.values()].sort((a, b) => a.localeCompare(b)),
+    categories: [...categoryMap.values()].sort((a, b) => a.localeCompare(b)),
+  };
 }
 
 export function canBrowseCatalog(isApproved: boolean, isAdmin: boolean, isViewer: boolean): boolean {

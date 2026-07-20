@@ -586,7 +586,7 @@ export type Database = {
       filter_products_secure: {
         Args: {
           p_search_term?: string | null
-          p_brand?: string | null
+          p_brands?: string[] | null
           p_category?: string | null
         }
         Returns: {

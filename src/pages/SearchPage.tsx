@@ -57,7 +57,7 @@ const Search = () => {
   const [searchInput, setSearchInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [selectedBrand, setSelectedBrand] = useState('all');
+  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [priceSort, setPriceSort] = useState<'lowest' | 'highest'>(() => {
     const prefs = getStoredPreferences();
     return getConsent() === 'all' && (prefs?.priceSort === 'lowest' || prefs?.priceSort === 'highest') ? prefs.priceSort : 'lowest';
@@ -176,11 +176,11 @@ const Search = () => {
   const getCartQuantity = (productId: string) => cartProductMap.get(productId) ?? 0;
 
   const { data: products = [], isLoading, isFetching, isError, error } = useQuery({
-    queryKey: ['products', searchTerm, selectedBrand, selectedCategory, user?.id, isAdmin, isViewer, isApproved],
+    queryKey: ['products', searchTerm, selectedBrands, selectedCategory, user?.id, isAdmin, isViewer, isApproved],
     queryFn: () =>
       fetchCatalogProducts({
         searchTerm,
-        brand: selectedBrand,
+        brands: selectedBrands,
         category: selectedCategory,
         isAdmin,
         isViewer,
@@ -281,10 +281,13 @@ const Search = () => {
     return brands as string[];
   }, [filterOptions, products]);
 
-  // Brand/category are applied server-side; keep stock + price sorting client-side
+  // Brand/category are applied server-side; keep price sorting client-side.
+  // When a brand/category filter is active, always include out-of-stock items so
+  // the full brand inventory is visible (stock badges still show status).
   const filteredProducts = useMemo(() => {
     let result = [...products];
-    if (!showOutOfStock) {
+    const brandOrCategoryActive = selectedBrands.length > 0 || selectedCategory !== 'all';
+    if (!showOutOfStock && !brandOrCategoryActive) {
       result = result.filter(p => p.stock_quantity > 0);
     }
     return result.sort((a, b) => {
@@ -293,7 +296,7 @@ const Search = () => {
       }
       return b.price - a.price;
     });
-  }, [products, priceSort, showOutOfStock]);
+  }, [products, priceSort, showOutOfStock, selectedBrands, selectedCategory]);
 
   const filteredCategories = useMemo(() => {
     const q = categoryQuery.trim().toLowerCase();
@@ -316,7 +319,7 @@ const Search = () => {
   // Reset to page 1 when filters change
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [selectedCategory, selectedBrand, priceSort, showOutOfStock, searchTerm]);
+  }, [selectedCategory, selectedBrands, priceSort, showOutOfStock, searchTerm]);
 
   const addToCart = useMutation({
     mutationFn: async (params: { productId: string; quantity: number; stockQuantity: number }) => {
@@ -357,7 +360,7 @@ const Search = () => {
 
   const resetFilters = () => {
     setSelectedCategory('all');
-    setSelectedBrand('all');
+    setSelectedBrands([]);
     setPriceSort('lowest');
     setShowOutOfStock(true);
     setSearchInput('');
@@ -500,7 +503,7 @@ const Search = () => {
       setSearchInput('');
       setSearchTerm('');
       setSelectedCategory('all');
-      setSelectedBrand('all');
+      setSelectedBrands([]);
       setPriceSort('lowest');
       setShowOutOfStock(true);
       setHasSearched(false);
@@ -524,7 +527,7 @@ const Search = () => {
     setShowHero(false); // Hide hero when user searches
     // Reset filters when doing a new search (but keep price sort)
     setSelectedCategory('all');
-    setSelectedBrand('all');
+    setSelectedBrands([]);
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -535,8 +538,37 @@ const Search = () => {
 
   const showCategoryFilter = availableCategories.length > 0;
   const showBrandFilter = availableBrands.length > 0;
-  const hasActiveFilters = selectedCategory !== 'all' || selectedBrand !== 'all' || priceSort !== 'lowest';
+  const hasActiveFilters = selectedCategory !== 'all' || selectedBrands.length > 0 || priceSort !== 'lowest';
   const showFilters = (showCategoryFilter || showBrandFilter);
+
+  const isBrandSelected = (brand: string) =>
+    selectedBrands.some((b) => b.trim().toLowerCase() === brand.trim().toLowerCase());
+
+  const toggleBrand = (brand: string) => {
+    setSelectedBrands((prev) => {
+      const exists = prev.some((b) => b.trim().toLowerCase() === brand.trim().toLowerCase());
+      if (exists) {
+        return prev.filter((b) => b.trim().toLowerCase() !== brand.trim().toLowerCase());
+      }
+      return [...prev, brand];
+    });
+    setSearchInput('');
+    setSearchTerm('');
+    setHasSearched(false);
+  };
+
+  const brandFilterLabel = () => {
+    if (selectedBrands.length === 0) {
+      return `${t('filters.allBrands')} (${availableBrands.length})`;
+    }
+    if (selectedBrands.length === 1) {
+      return selectedBrands[0];
+    }
+    if (selectedBrands.length === 2) {
+      return `${selectedBrands[0]}, ${selectedBrands[1]}`;
+    }
+    return (t('filters.brandsSelected') || '{n} brands selected').replace('{n}', String(selectedBrands.length));
+  };
 
   const filterOptionClass = (active: boolean) =>
     cn(
@@ -604,6 +636,9 @@ const Search = () => {
                       setSelectedCategory(category);
                       setCategoryOpen(false);
                       setCategoryQuery('');
+                      setSearchInput('');
+                      setSearchTerm('');
+                      setHasSearched(false);
                     }}
                   >
                     <Check className={cn('h-4 w-4 shrink-0', selectedCategory === category ? 'opacity-100' : 'opacity-0')} />
@@ -622,6 +657,9 @@ const Search = () => {
       {showBrandFilter && (
         <div className="relative">
           <h3 className="font-bold mb-2 text-sm">{t('filters.byBrand')}</h3>
+          <p className="text-xs text-muted-foreground mb-2">
+            {t('filters.multiBrandHint') || 'Select one or more brands'}
+          </p>
           <Button
             type="button"
             variant="outline"
@@ -635,11 +673,7 @@ const Search = () => {
               if (brandOpen) setBrandQuery('');
             }}
           >
-            <span className="truncate">
-              {selectedBrand === 'all'
-                ? `${t('filters.allBrands')} (${availableBrands.length})`
-                : selectedBrand}
-            </span>
+            <span className="truncate">{brandFilterLabel()}</span>
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
           {brandOpen && (
@@ -656,31 +690,29 @@ const Search = () => {
               <div className="max-h-48 overflow-y-auto overscroll-contain p-1">
                 <button
                   type="button"
-                  className={filterOptionClass(selectedBrand === 'all')}
+                  className={filterOptionClass(selectedBrands.length === 0)}
                   onClick={() => {
-                    setSelectedBrand('all');
-                    setBrandOpen(false);
+                    setSelectedBrands([]);
                     setBrandQuery('');
                   }}
                 >
-                  <Check className={cn('h-4 w-4 shrink-0', selectedBrand === 'all' ? 'opacity-100' : 'opacity-0')} />
+                  <Check className={cn('h-4 w-4 shrink-0', selectedBrands.length === 0 ? 'opacity-100' : 'opacity-0')} />
                   {t('filters.allBrands')} ({availableBrands.length})
                 </button>
-                {filteredBrands.map((brand: string) => (
-                  <button
-                    type="button"
-                    key={brand}
-                    className={filterOptionClass(selectedBrand === brand)}
-                    onClick={() => {
-                      setSelectedBrand(brand);
-                      setBrandOpen(false);
-                      setBrandQuery('');
-                    }}
-                  >
-                    <Check className={cn('h-4 w-4 shrink-0', selectedBrand === brand ? 'opacity-100' : 'opacity-0')} />
-                    {brand}
-                  </button>
-                ))}
+                {filteredBrands.map((brand: string) => {
+                  const active = isBrandSelected(brand);
+                  return (
+                    <button
+                      type="button"
+                      key={brand}
+                      className={filterOptionClass(active)}
+                      onClick={() => toggleBrand(brand)}
+                    >
+                      <Check className={cn('h-4 w-4 shrink-0', active ? 'opacity-100' : 'opacity-0')} />
+                      {brand}
+                    </button>
+                  );
+                })}
                 {filteredBrands.length === 0 && (
                   <p className="px-3 py-2 text-sm text-muted-foreground">{t('filters.noBrandFound') || 'No brand found.'}</p>
                 )}
