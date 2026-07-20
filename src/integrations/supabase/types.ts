@@ -583,6 +583,33 @@ export type Database = {
           updated_at: string
         }[]
       }
+      filter_products_secure: {
+        Args: {
+          p_search_term?: string | null
+          p_brand?: string | null
+          p_category?: string | null
+        }
+        Returns: {
+          brand: string
+          category: string
+          code: string
+          created_at: string
+          cross_reference_1: string
+          cross_reference_2: string
+          id: string
+          image_url: string
+          name: string
+          oem_number: string
+          price: number
+          purchase_price: number
+          stock_quantity: number
+          updated_at: string
+        }[]
+      }
+      get_catalog_filter_options_secure: {
+        Args: never
+        Returns: Json
+      }
       get_products_for_user: {
         Args: never
         Returns: {

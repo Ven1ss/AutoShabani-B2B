@@ -25,7 +25,7 @@ import { InCartBadge, ProductCartButton, inCartCardClass } from '@/components/In
 import { useCartProductMap } from '@/hooks/useCartProductMap';
 import ProductComparison from '@/components/ProductComparison';
 import { getImageUrlWithFilename, cn } from '@/lib/utils';
-import { fetchCatalogProducts, canBrowseCatalog, shouldFetchCatalog } from '@/lib/products';
+import { fetchCatalogProducts, fetchCatalogFilterOptions, canBrowseCatalog, shouldFetchCatalog } from '@/lib/products';
 import { addProductToCart } from '@/lib/cart';
 import { getConsent, getStoredPreferences, setStoredPreferences } from '@/lib/cookies';
 import { useCookieConsent } from '@/contexts/CookieConsentContext';
@@ -176,10 +176,12 @@ const Search = () => {
   const getCartQuantity = (productId: string) => cartProductMap.get(productId) ?? 0;
 
   const { data: products = [], isLoading, isFetching, isError, error } = useQuery({
-    queryKey: ['products', searchTerm, user?.id, isAdmin, isViewer, isApproved],
+    queryKey: ['products', searchTerm, selectedBrand, selectedCategory, user?.id, isAdmin, isViewer, isApproved],
     queryFn: () =>
       fetchCatalogProducts({
         searchTerm,
+        brand: selectedBrand,
+        category: selectedCategory,
         isAdmin,
         isViewer,
         isApproved,
@@ -187,6 +189,18 @@ const Search = () => {
     enabled: !!user && shouldFetchCatalog({ isAdmin, isViewer, isApproved }),
     staleTime: 5 * 60 * 1000,
     placeholderData: (previousData) => previousData,
+  });
+
+  const { data: filterOptions } = useQuery({
+    queryKey: ['catalogFilterOptions', user?.id, isAdmin, isViewer, isApproved],
+    queryFn: () =>
+      fetchCatalogFilterOptions({
+        isAdmin,
+        isViewer,
+        isApproved,
+      }),
+    enabled: !!user && shouldFetchCatalog({ isAdmin, isViewer, isApproved }),
+    staleTime: 10 * 60 * 1000,
   });
 
   useEffect(() => {
@@ -254,39 +268,32 @@ const Search = () => {
     },
   });
 
-  // Derive available categories and brands from current products (search results)
+  // Prefer full catalog options so brand/category dropdowns stay complete while filtering
   const availableCategories = useMemo(() => {
+    if (filterOptions?.categories?.length) return filterOptions.categories;
     const categories = [...new Set(products.map(p => p.category).filter(Boolean))];
     return categories as string[];
-  }, [products]);
+  }, [filterOptions, products]);
 
   const availableBrands = useMemo(() => {
+    if (filterOptions?.brands?.length) return filterOptions.brands;
     const brands = [...new Set(products.map(p => p.brand).filter(Boolean))];
     return brands as string[];
-  }, [products]);
+  }, [filterOptions, products]);
 
-  // Filter products by selected category, brand, and stock status, then sort by price
+  // Brand/category are applied server-side; keep stock + price sorting client-side
   const filteredProducts = useMemo(() => {
     let result = [...products];
-    if (selectedCategory !== 'all') {
-      result = result.filter(p => p.category === selectedCategory);
-    }
-    if (selectedBrand !== 'all') {
-      result = result.filter(p => p.brand === selectedBrand);
-    }
-    // Filter by stock status
     if (!showOutOfStock) {
       result = result.filter(p => p.stock_quantity > 0);
     }
-    // Sort by price based on selected sort order
     return result.sort((a, b) => {
       if (priceSort === 'lowest') {
         return a.price - b.price;
-      } else {
-        return b.price - a.price;
       }
+      return b.price - a.price;
     });
-  }, [products, selectedCategory, selectedBrand, priceSort, showOutOfStock]);
+  }, [products, priceSort, showOutOfStock]);
 
   const filteredCategories = useMemo(() => {
     const q = categoryQuery.trim().toLowerCase();
@@ -310,16 +317,6 @@ const Search = () => {
   React.useEffect(() => {
     setCurrentPage(1);
   }, [selectedCategory, selectedBrand, priceSort, showOutOfStock, searchTerm]);
-
-  // Reset filters when they become invalid after search
-  React.useEffect(() => {
-    if (selectedCategory !== 'all' && !availableCategories.includes(selectedCategory)) {
-      setSelectedCategory('all');
-    }
-    if (selectedBrand !== 'all' && !availableBrands.includes(selectedBrand)) {
-      setSelectedBrand('all');
-    }
-  }, [availableCategories, availableBrands, selectedCategory, selectedBrand]);
 
   const addToCart = useMutation({
     mutationFn: async (params: { productId: string; quantity: number; stockQuantity: number }) => {
