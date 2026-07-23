@@ -32,6 +32,17 @@ import { useCookieConsent } from '@/contexts/CookieConsentContext';
 
 const HERO_IMAGE_URL = '/hero-auto-parts.jpg';
 
+function uniqueSortedLabels(values: (string | null | undefined)[]) {
+  const map = new Map<string, string>();
+  for (const value of values) {
+    const trimmed = value?.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (!map.has(key)) map.set(key, trimmed);
+  }
+  return [...map.values()].sort((a, b) => a.localeCompare(b));
+}
+
 /** Matches Tailwind `lg` so mobile sheet and desktop sidebar never mount together. */
 function useIsLgUp() {
   const [isLgUp, setIsLgUp] = useState(() =>
@@ -175,13 +186,27 @@ const Search = () => {
 
   const getCartQuantity = (productId: string) => cartProductMap.get(productId) ?? 0;
 
+  // While searching, fetch the full hit set (no brand/category) so facet dropdowns
+  // only list brands/categories that appear in those results. Refine client-side.
+  // Without a search term, brand/category still filter server-side.
+  const isSearchActive = searchTerm.trim().length > 0;
+
   const { data: products = [], isLoading, isFetching, isError, error } = useQuery({
-    queryKey: ['products', searchTerm, selectedBrands, selectedCategory, user?.id, isAdmin, isViewer, isApproved],
+    queryKey: [
+      'products',
+      searchTerm,
+      isSearchActive ? null : selectedBrands,
+      isSearchActive ? null : selectedCategory,
+      user?.id,
+      isAdmin,
+      isViewer,
+      isApproved,
+    ],
     queryFn: () =>
       fetchCatalogProducts({
         searchTerm,
-        brands: selectedBrands,
-        category: selectedCategory,
+        brands: isSearchActive ? [] : selectedBrands,
+        category: isSearchActive ? 'all' : selectedCategory,
         isAdmin,
         isViewer,
         isApproved,
@@ -267,22 +292,40 @@ const Search = () => {
     },
   });
 
-  // Prefer full catalog options so brand/category dropdowns stay complete while filtering
+  // During search: only brands/categories present in the search hits.
+  // Browse (no search): full catalog options so users can explore everything.
   const availableCategories = useMemo(() => {
+    if (isSearchActive) {
+      return uniqueSortedLabels(products.map((p) => p.category));
+    }
     if (filterOptions?.categories?.length) return filterOptions.categories;
-    const categories = [...new Set(products.map(p => p.category).filter(Boolean))];
-    return categories as string[];
-  }, [filterOptions, products]);
+    return uniqueSortedLabels(products.map((p) => p.category));
+  }, [isSearchActive, filterOptions, products]);
 
   const availableBrands = useMemo(() => {
+    if (isSearchActive) {
+      return uniqueSortedLabels(products.map((p) => p.brand));
+    }
     if (filterOptions?.brands?.length) return filterOptions.brands;
-    const brands = [...new Set(products.map(p => p.brand).filter(Boolean))];
-    return brands as string[];
-  }, [filterOptions, products]);
+    return uniqueSortedLabels(products.map((p) => p.brand));
+  }, [isSearchActive, filterOptions, products]);
 
-  // Brand/category are applied server-side; stock visibility + price sort stay client-side.
+  // Search refinements are client-side; browse brand/category stay server-side.
+  // Stock visibility + price sort are always client-side.
   const filteredProducts = useMemo(() => {
     let result = [...products];
+
+    if (isSearchActive) {
+      if (selectedBrands.length > 0) {
+        const brandKeys = new Set(selectedBrands.map((b) => b.trim().toLowerCase()));
+        result = result.filter((p) => brandKeys.has((p.brand ?? '').trim().toLowerCase()));
+      }
+      if (selectedCategory !== 'all') {
+        const categoryKey = selectedCategory.trim().toLowerCase();
+        result = result.filter((p) => (p.category ?? '').trim().toLowerCase() === categoryKey);
+      }
+    }
+
     if (!showOutOfStock) {
       result = result.filter((p) => (p.stock_quantity ?? 0) > 0);
     }
@@ -292,7 +335,7 @@ const Search = () => {
       }
       return b.price - a.price;
     });
-  }, [products, priceSort, showOutOfStock]);
+  }, [products, isSearchActive, selectedBrands, selectedCategory, priceSort, showOutOfStock]);
 
   const filteredCategories = useMemo(() => {
     const q = categoryQuery.trim().toLowerCase();
@@ -575,16 +618,20 @@ const Search = () => {
       }
       return [...prev, brand];
     });
-    setSearchInput('');
-    setSearchTerm('');
-    setHasSearched(false);
+    // Keep an active search; only clear search when browsing by brand alone
+    if (!isSearchActive) {
+      setSearchInput('');
+      setSearchTerm('');
+      setHasSearched(false);
+    }
   };
 
   const selectCategory = (category: string) => {
     setSelectedCategory(category);
     setCategoryOpen(false);
     setCategoryQuery('');
-    if (category !== 'all') {
+    // Keep an active search; only clear search when browsing by category alone
+    if (!isSearchActive && category !== 'all') {
       setSearchInput('');
       setSearchTerm('');
       setHasSearched(false);
