@@ -188,7 +188,6 @@ const Search = () => {
       }),
     enabled: !!user && shouldFetchCatalog({ isAdmin, isViewer, isApproved }),
     staleTime: 5 * 60 * 1000,
-    placeholderData: (previousData) => previousData,
   });
 
   const { data: filterOptions } = useQuery({
@@ -281,14 +280,11 @@ const Search = () => {
     return brands as string[];
   }, [filterOptions, products]);
 
-  // Brand/category are applied server-side; keep price sorting client-side.
-  // When a brand/category filter is active, always include out-of-stock items so
-  // the full brand inventory is visible (stock badges still show status).
+  // Brand/category are applied server-side; stock visibility + price sort stay client-side.
   const filteredProducts = useMemo(() => {
     let result = [...products];
-    const brandOrCategoryActive = selectedBrands.length > 0 || selectedCategory !== 'all';
-    if (!showOutOfStock && !brandOrCategoryActive) {
-      result = result.filter(p => p.stock_quantity > 0);
+    if (!showOutOfStock) {
+      result = result.filter((p) => (p.stock_quantity ?? 0) > 0);
     }
     return result.sort((a, b) => {
       if (priceSort === 'lowest') {
@@ -296,7 +292,7 @@ const Search = () => {
       }
       return b.price - a.price;
     });
-  }, [products, priceSort, showOutOfStock, selectedBrands, selectedCategory]);
+  }, [products, priceSort, showOutOfStock]);
 
   const filteredCategories = useMemo(() => {
     const q = categoryQuery.trim().toLowerCase();
@@ -513,6 +509,25 @@ const Search = () => {
     }
   }, [searchParams, setSearchParams]);
 
+  // Close filter dropdowns when clicking outside
+  useEffect(() => {
+    if (!categoryOpen && !brandOpen && !priceOpen) return;
+    const onPointerDown = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('[data-filter-dropdown]')) return;
+      setCategoryOpen(false);
+      setBrandOpen(false);
+      setPriceOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+    };
+  }, [categoryOpen, brandOpen, priceOpen]);
+
   if (authLoading || (user && profileLoading)) {
     return <div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>;
   }
@@ -538,11 +553,19 @@ const Search = () => {
 
   const showCategoryFilter = availableCategories.length > 0;
   const showBrandFilter = availableBrands.length > 0;
-  const hasActiveFilters = selectedCategory !== 'all' || selectedBrands.length > 0 || priceSort !== 'lowest';
+  const hasActiveFilters =
+    selectedCategory !== 'all' ||
+    selectedBrands.length > 0 ||
+    priceSort !== 'lowest' ||
+    !showOutOfStock;
   const showFilters = (showCategoryFilter || showBrandFilter);
 
   const isBrandSelected = (brand: string) =>
     selectedBrands.some((b) => b.trim().toLowerCase() === brand.trim().toLowerCase());
+
+  const isCategorySelected = (category: string) =>
+    selectedCategory !== 'all' &&
+    selectedCategory.trim().toLowerCase() === category.trim().toLowerCase();
 
   const toggleBrand = (brand: string) => {
     setSelectedBrands((prev) => {
@@ -555,6 +578,17 @@ const Search = () => {
     setSearchInput('');
     setSearchTerm('');
     setHasSearched(false);
+  };
+
+  const selectCategory = (category: string) => {
+    setSelectedCategory(category);
+    setCategoryOpen(false);
+    setCategoryQuery('');
+    if (category !== 'all') {
+      setSearchInput('');
+      setSearchTerm('');
+      setHasSearched(false);
+    }
   };
 
   const brandFilterLabel = () => {
@@ -581,7 +615,7 @@ const Search = () => {
   const filterContent = (
     <div className="space-y-4">
       {showCategoryFilter && (
-        <div className="relative">
+        <div className="relative" data-filter-dropdown>
           <h3 className="font-bold mb-2 text-sm">{t('filters.byCategory')}</h3>
           <Button
             type="button"
@@ -604,7 +638,7 @@ const Search = () => {
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
           {categoryOpen && (
-            <div className="absolute left-0 right-0 z-20 mt-1 rounded-md border bg-popover text-popover-foreground shadow-md">
+            <div className="absolute left-0 right-0 z-30 mt-1 rounded-md border bg-popover text-popover-foreground shadow-md">
               <div className="p-2 border-b">
                 <Input
                   value={categoryQuery}
@@ -618,33 +652,25 @@ const Search = () => {
                 <button
                   type="button"
                   className={filterOptionClass(selectedCategory === 'all')}
-                  onClick={() => {
-                    setSelectedCategory('all');
-                    setCategoryOpen(false);
-                    setCategoryQuery('');
-                  }}
+                  onClick={() => selectCategory('all')}
                 >
                   <Check className={cn('h-4 w-4 shrink-0', selectedCategory === 'all' ? 'opacity-100' : 'opacity-0')} />
                   {t('filters.allCategories')} ({availableCategories.length})
                 </button>
-                {filteredCategories.map((category: string) => (
-                  <button
-                    type="button"
-                    key={category}
-                    className={filterOptionClass(selectedCategory === category)}
-                    onClick={() => {
-                      setSelectedCategory(category);
-                      setCategoryOpen(false);
-                      setCategoryQuery('');
-                      setSearchInput('');
-                      setSearchTerm('');
-                      setHasSearched(false);
-                    }}
-                  >
-                    <Check className={cn('h-4 w-4 shrink-0', selectedCategory === category ? 'opacity-100' : 'opacity-0')} />
-                    {category}
-                  </button>
-                ))}
+                {filteredCategories.map((category: string) => {
+                  const active = isCategorySelected(category);
+                  return (
+                    <button
+                      type="button"
+                      key={category}
+                      className={filterOptionClass(active)}
+                      onClick={() => selectCategory(category)}
+                    >
+                      <Check className={cn('h-4 w-4 shrink-0', active ? 'opacity-100' : 'opacity-0')} />
+                      {category}
+                    </button>
+                  );
+                })}
                 {filteredCategories.length === 0 && (
                   <p className="px-3 py-2 text-sm text-muted-foreground">{t('filters.noCategoryFound') || 'No category found.'}</p>
                 )}
@@ -655,7 +681,7 @@ const Search = () => {
       )}
 
       {showBrandFilter && (
-        <div className="relative">
+        <div className="relative" data-filter-dropdown>
           <h3 className="font-bold mb-2 text-sm">{t('filters.byBrand')}</h3>
           <p className="text-xs text-muted-foreground mb-2">
             {t('filters.multiBrandHint') || 'Select one or more brands'}
@@ -677,7 +703,7 @@ const Search = () => {
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
           {brandOpen && (
-            <div className="absolute left-0 right-0 z-20 mt-1 rounded-md border bg-popover text-popover-foreground shadow-md">
+            <div className="absolute left-0 right-0 z-30 mt-1 rounded-md border bg-popover text-popover-foreground shadow-md">
               <div className="p-2 border-b">
                 <Input
                   value={brandQuery}
@@ -722,56 +748,65 @@ const Search = () => {
         </div>
       )}
 
-      {products.length > 0 && (
-        <div className="relative">
-          <h3 className="font-bold mb-2 text-sm">{t('filters.sortByPrice')}</h3>
-          <Button
-            type="button"
-            variant="outline"
-            role="combobox"
-            aria-expanded={priceOpen}
-            className="w-full justify-between h-10 font-normal"
-            onClick={() => {
-              setPriceOpen((open) => !open);
-              setCategoryOpen(false);
-              setBrandOpen(false);
-            }}
-          >
-            <span className="truncate">
-              {priceSort === 'lowest'
-                ? t('filters.priceLowestToHighest')
-                : t('filters.priceHighestToLowest')}
-            </span>
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
-          {priceOpen && (
-            <div className="absolute left-0 right-0 z-20 mt-1 rounded-md border bg-popover text-popover-foreground shadow-md p-1">
-              <button
-                type="button"
-                className={filterOptionClass(priceSort === 'lowest')}
-                onClick={() => {
-                  setPriceSort('lowest');
-                  setPriceOpen(false);
-                }}
-              >
-                <Check className={cn('h-4 w-4 shrink-0', priceSort === 'lowest' ? 'opacity-100' : 'opacity-0')} />
-                {t('filters.priceLowestToHighest')}
-              </button>
-              <button
-                type="button"
-                className={filterOptionClass(priceSort === 'highest')}
-                onClick={() => {
-                  setPriceSort('highest');
-                  setPriceOpen(false);
-                }}
-              >
-                <Check className={cn('h-4 w-4 shrink-0', priceSort === 'highest' ? 'opacity-100' : 'opacity-0')} />
-                {t('filters.priceHighestToLowest')}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      <div className="relative" data-filter-dropdown>
+        <h3 className="font-bold mb-2 text-sm">{t('filters.sortByPrice')}</h3>
+        <Button
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={priceOpen}
+          className="w-full justify-between h-10 font-normal"
+          onClick={() => {
+            setPriceOpen((open) => !open);
+            setCategoryOpen(false);
+            setBrandOpen(false);
+          }}
+        >
+          <span className="truncate">
+            {priceSort === 'lowest'
+              ? t('filters.priceLowestToHighest')
+              : t('filters.priceHighestToLowest')}
+          </span>
+          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        </Button>
+        {priceOpen && (
+          <div className="absolute left-0 right-0 z-30 mt-1 rounded-md border bg-popover text-popover-foreground shadow-md p-1">
+            <button
+              type="button"
+              className={filterOptionClass(priceSort === 'lowest')}
+              onClick={() => {
+                setPriceSort('lowest');
+                setPriceOpen(false);
+              }}
+            >
+              <Check className={cn('h-4 w-4 shrink-0', priceSort === 'lowest' ? 'opacity-100' : 'opacity-0')} />
+              {t('filters.priceLowestToHighest')}
+            </button>
+            <button
+              type="button"
+              className={filterOptionClass(priceSort === 'highest')}
+              onClick={() => {
+                setPriceSort('highest');
+                setPriceOpen(false);
+              }}
+            >
+              <Check className={cn('h-4 w-4 shrink-0', priceSort === 'highest' ? 'opacity-100' : 'opacity-0')} />
+              {t('filters.priceHighestToLowest')}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5">
+        <Label htmlFor="filter-show-out-of-stock" className="text-sm cursor-pointer">
+          {t('filters.showOutOfStock')}
+        </Label>
+        <Switch
+          id="filter-show-out-of-stock"
+          checked={showOutOfStock}
+          onCheckedChange={setShowOutOfStock}
+        />
+      </div>
 
       <Button
         variant="outline"
@@ -917,8 +952,8 @@ const Search = () => {
           {/* Desktop Filters Sidebar */}
           {showFilters && isLgUp && (
             <aside className="w-64 flex-shrink-0">
-              <Card className="shadow-card sticky top-20">
-                <CardContent className="pt-6">
+              <Card className="shadow-card sticky top-20 overflow-visible">
+                <CardContent className="pt-6 overflow-visible">
                   {filterContent}
                 </CardContent>
               </Card>

@@ -3,7 +3,6 @@ import { supabase } from '@/integrations/supabase/client';
 const PRODUCT_COLUMNS =
   'id, name, code, oem_number, brand, cross_reference_1, cross_reference_2, category, price, purchase_price, stock_quantity, image_url, created_at, updated_at';
 
-const ADMIN_BROWSE_LIMIT = 80;
 const PAGE_SIZE = 1000;
 
 function sanitizePostgrestTerm(term: string): string {
@@ -65,16 +64,15 @@ async function fetchAllPages(
   return all;
 }
 
-/** Admin/viewer browse without a search term or filters */
+/** Admin/viewer browse without a search term or filters — full catalog, paginated */
 async function fetchAdminBrowse() {
-  const { data, error } = await supabase
-    .from('products')
-    .select(PRODUCT_COLUMNS)
-    .order('price', { ascending: true })
-    .limit(ADMIN_BROWSE_LIMIT);
-
-  if (error) throw error;
-  return data ?? [];
+  return fetchAllPages(async (from, to) =>
+    supabase
+      .from('products')
+      .select(PRODUCT_COLUMNS)
+      .order('price', { ascending: true })
+      .range(from, to)
+  );
 }
 
 /** Approved customer browse without a search term */
