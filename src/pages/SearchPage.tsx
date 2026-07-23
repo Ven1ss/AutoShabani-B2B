@@ -190,6 +190,9 @@ const Search = () => {
   // only list brands/categories that appear in those results. Refine client-side.
   // Without a search term, brand/category still filter server-side.
   const isSearchActive = searchTerm.trim().length > 0;
+  const hasCategoryFilter = selectedCategory !== 'all';
+  const hasBrandFilter = selectedBrands.length > 0;
+  const catalogQueryEnabled = !!user && shouldFetchCatalog({ isAdmin, isViewer, isApproved });
 
   const { data: products = [], isLoading, isFetching, isError, error } = useQuery({
     queryKey: [
@@ -211,7 +214,40 @@ const Search = () => {
         isViewer,
         isApproved,
       }),
-    enabled: !!user && shouldFetchCatalog({ isAdmin, isViewer, isApproved }),
+    enabled: catalogQueryEnabled,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  // Browse mode: brands available within the selected category (ignore brand selection
+  // so the dropdown does not collapse to only the chosen brands).
+  const { data: brandsInCategory = [] } = useQuery({
+    queryKey: ['facetBrandsByCategory', selectedCategory, user?.id, isAdmin, isViewer, isApproved],
+    queryFn: () =>
+      fetchCatalogProducts({
+        searchTerm: '',
+        brands: [],
+        category: selectedCategory,
+        isAdmin,
+        isViewer,
+        isApproved,
+      }),
+    enabled: catalogQueryEnabled && !isSearchActive && hasCategoryFilter,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  // Browse mode: categories available for the selected brands (ignore category selection).
+  const { data: categoriesInBrands = [] } = useQuery({
+    queryKey: ['facetCategoriesByBrands', selectedBrands, user?.id, isAdmin, isViewer, isApproved],
+    queryFn: () =>
+      fetchCatalogProducts({
+        searchTerm: '',
+        brands: selectedBrands,
+        category: 'all',
+        isAdmin,
+        isViewer,
+        isApproved,
+      }),
+    enabled: catalogQueryEnabled && !isSearchActive && hasBrandFilter,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -223,7 +259,7 @@ const Search = () => {
         isViewer,
         isApproved,
       }),
-    enabled: !!user && shouldFetchCatalog({ isAdmin, isViewer, isApproved }),
+    enabled: catalogQueryEnabled,
     staleTime: 10 * 60 * 1000,
   });
 
@@ -292,23 +328,72 @@ const Search = () => {
     },
   });
 
-  // During search: only brands/categories present in the search hits.
-  // Browse (no search): full catalog options so users can explore everything.
+  // Facets always reflect the current context:
+  // - Search: brands/categories from hits, further narrowed by the other facet
+  // - Browse + category: only brands that sell in that category
+  // - Browse + brands: only categories those brands appear in
+  // - Browse (no facet): full catalog options
   const availableCategories = useMemo(() => {
     if (isSearchActive) {
-      return uniqueSortedLabels(products.map((p) => p.category));
+      const source =
+        selectedBrands.length > 0
+          ? products.filter((p) =>
+              selectedBrands.some(
+                (b) => (p.brand ?? '').trim().toLowerCase() === b.trim().toLowerCase()
+              )
+            )
+          : products;
+      return uniqueSortedLabels(source.map((p) => p.category));
+    }
+    if (hasBrandFilter) {
+      return uniqueSortedLabels(categoriesInBrands.map((p) => p.category));
     }
     if (filterOptions?.categories?.length) return filterOptions.categories;
     return uniqueSortedLabels(products.map((p) => p.category));
-  }, [isSearchActive, filterOptions, products]);
+  }, [isSearchActive, hasBrandFilter, selectedBrands, categoriesInBrands, filterOptions, products]);
 
   const availableBrands = useMemo(() => {
     if (isSearchActive) {
-      return uniqueSortedLabels(products.map((p) => p.brand));
+      const source =
+        selectedCategory !== 'all'
+          ? products.filter(
+              (p) =>
+                (p.category ?? '').trim().toLowerCase() === selectedCategory.trim().toLowerCase()
+            )
+          : products;
+      return uniqueSortedLabels(source.map((p) => p.brand));
+    }
+    if (hasCategoryFilter) {
+      return uniqueSortedLabels(brandsInCategory.map((p) => p.brand));
     }
     if (filterOptions?.brands?.length) return filterOptions.brands;
     return uniqueSortedLabels(products.map((p) => p.brand));
-  }, [isSearchActive, filterOptions, products]);
+  }, [isSearchActive, hasCategoryFilter, selectedCategory, brandsInCategory, filterOptions, products]);
+
+  // Drop brand selections that are not available in the current category/search context
+  useEffect(() => {
+    if (selectedBrands.length === 0) return;
+    if (!isSearchActive && !hasCategoryFilter) return;
+    if (availableBrands.length === 0) return;
+
+    const allowed = new Set(availableBrands.map((b) => b.trim().toLowerCase()));
+    setSelectedBrands((prev) => {
+      const next = prev.filter((b) => allowed.has(b.trim().toLowerCase()));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [availableBrands, isSearchActive, hasCategoryFilter, selectedBrands.length]);
+
+  // Drop category if it is not available for the currently selected brands
+  useEffect(() => {
+    if (selectedCategory === 'all') return;
+    if (!isSearchActive && !hasBrandFilter) return;
+    if (availableCategories.length === 0) return;
+
+    const allowed = new Set(availableCategories.map((c) => c.trim().toLowerCase()));
+    if (!allowed.has(selectedCategory.trim().toLowerCase())) {
+      setSelectedCategory('all');
+    }
+  }, [availableCategories, isSearchActive, hasBrandFilter, selectedCategory]);
 
   // Search refinements are client-side; browse brand/category stay server-side.
   // Stock visibility + price sort are always client-side.
