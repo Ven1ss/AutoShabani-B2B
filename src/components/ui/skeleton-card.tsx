@@ -34,26 +34,23 @@ export function ProductCardSkeleton() {
 
 export function ProductGridSkeleton() {
   return (
-    <Card className="h-full flex flex-col shadow-card overflow-hidden animate-pulse">
+    <Card className="shadow-card overflow-hidden animate-pulse">
       {/* Image skeleton */}
-      <div className="aspect-square shrink-0 bg-muted" />
+      <div className="aspect-square bg-muted" />
       
       {/* Content skeleton */}
-      <div className="p-3 flex flex-1 flex-col">
-        <Skeleton className="h-4 w-3/4 mb-2 min-h-[2.75rem]" />
+      <div className="p-3">
+        <Skeleton className="h-4 w-3/4 mb-2" />
         <Skeleton className="h-3 w-1/2 mb-2" />
         <Skeleton className="h-3 w-1/3 mb-2" />
-        <Skeleton className="h-3 w-2/5 mb-2" />
-        <div className="mt-auto pt-2">
-          <Skeleton className="h-5 w-16 rounded-full mb-2" />
-          <Skeleton className="h-6 w-20 mb-2" />
-          <div className="flex items-center gap-1 mb-2">
-            <Skeleton className="h-7 w-7 rounded" />
-            <Skeleton className="h-7 w-10 rounded" />
-            <Skeleton className="h-7 w-7 rounded" />
-          </div>
-          <Skeleton className="h-8 w-full rounded" />
+        <Skeleton className="h-5 w-16 rounded-full mb-2" />
+        <Skeleton className="h-6 w-20 mb-2" />
+        <div className="flex items-center gap-1 mb-2">
+          <Skeleton className="h-7 w-7 rounded" />
+          <Skeleton className="h-7 w-10 rounded" />
+          <Skeleton className="h-7 w-7 rounded" />
         </div>
+        <Skeleton className="h-8 w-full rounded" />
       </div>
     </Card>
   );
@@ -71,7 +68,7 @@ export function ProductSkeletonList({ count = 6 }: { count?: number }) {
 
 export function ProductSkeletonGrid({ count = 6 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-stretch">
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
       {Array.from({ length: count }).map((_, i) => (
         <ProductGridSkeleton key={i} />
       ))}

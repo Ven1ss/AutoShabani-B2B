@@ -977,9 +977,9 @@ const Search = () => {
         </div>
       )}
 
-      <div className="w-full max-w-[1600px] mx-auto pl-1 pr-3 sm:pl-2 sm:pr-4 py-4">
+      <div className="w-full max-w-[1640px] mx-auto py-4 pl-2 pr-3 sm:pl-3 sm:pr-4">
         {/* Search Bar - Mobile Optimized */}
-        <div className="max-w-4xl mx-auto mb-4 px-2 sm:px-0">
+        <div className="max-w-4xl mx-auto mb-4">
           <div className="flex gap-2">
             <Input
               placeholder={t('products.searchPlaceholder')}
@@ -1312,15 +1312,15 @@ const Search = () => {
                 })}
               </div>
             ) : (
-              /* Grid View — equal-height cards, 5 per row on desktop */
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-stretch">
+              /* Grid View */
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                 {paginatedProducts.map((product) => {
                   const cartQty = getCartQuantity(product.id);
                   return (
-                  <Card key={product.id} className={cn('h-full flex flex-col shadow-card hover:shadow-elevated transition-shadow overflow-hidden group', inCartCardClass(cartQty > 0))}>
+                  <Card key={product.id} className={cn('shadow-card hover:shadow-elevated transition-shadow overflow-hidden group', inCartCardClass(cartQty > 0))}>
                     {/* Image */}
                     <div 
-                      className="aspect-square shrink-0 bg-muted flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity relative"
+                      className="aspect-square bg-muted flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity relative"
                       onClick={() => setQuickViewProduct(product)}
                     >
                       {product.image_url ? (
@@ -1341,8 +1341,8 @@ const Search = () => {
                       </div>
                     </div>
 
-                    <CardContent className="p-3 flex flex-1 flex-col min-h-0">
-                      <div className="flex items-start justify-between gap-2 min-h-[2.75rem]">
+                    <CardContent className="p-3">
+                      <div className="flex items-start justify-between gap-2">
                         <h3 className="font-bold text-sm line-clamp-2 flex-1 leading-snug">{product.name}</h3>
                         <div className="flex items-center gap-0.5 flex-shrink-0">
                           <Button
@@ -1371,9 +1371,9 @@ const Search = () => {
                           </Button>
                         </div>
                       </div>
-                      <div className="mt-1 space-y-0.5 min-h-[5.25rem]">
-                        <div className="flex items-center gap-2 leading-tight min-h-[1.75rem]">
-                          <p className="text-xs text-muted-foreground flex-1 font-bold leading-tight rounded bg-blue-50 px-1.5 py-0.5 truncate">
+                      <div className="mt-1 space-y-0.5">
+                        <div className="flex items-center gap-2 leading-tight">
+                          <p className="text-xs text-muted-foreground flex-1 font-bold leading-tight rounded bg-blue-50 px-1.5 py-0.5">
                             <span className="text-blue-900">{product.code}</span> • <span className="text-blue-900">{product.brand}</span>
                           </p>
                           <Button
@@ -1393,59 +1393,49 @@ const Search = () => {
                             )}
                           </Button>
                         </div>
-                        <div className="flex items-center gap-1 leading-tight min-h-[1.75rem]">
-                          {product.oem_number ? (
-                            <>
-                              <p className="text-xs text-muted-foreground truncate flex-1 font-semibold leading-tight rounded bg-blue-50 px-1.5 py-0.5">OEM: <span className="text-blue-900">{product.oem_number}</span></p>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-foreground flex-shrink-0"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  copyOemNumber(product.oem_number);
-                                }}
-                                title="Copy OEM"
-                              >
-                                {copiedOem === product.oem_number ? (
-                                  <Check className="h-3 w-3 text-green-500" />
-                                ) : (
-                                  <Copy className="h-3 w-3" />
-                                )}
-                              </Button>
-                            </>
-                          ) : (
-                            <span className="block h-[1.75rem]" aria-hidden />
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1 leading-tight min-h-[1.75rem]">
-                          {product.cross_reference_1 ? (
-                            <>
-                              <p className="text-xs text-muted-foreground truncate flex-1 font-semibold leading-tight rounded bg-blue-50 px-1.5 py-0.5">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-foreground flex-shrink-0"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  copyCrossReference(product.cross_reference_1);
-                                }}
-                                title="Copy Reference"
-                              >
-                                {copiedRef === product.cross_reference_1 ? (
-                                  <Check className="h-3 w-3 text-green-500" />
-                                ) : (
-                                  <Copy className="h-3 w-3" />
-                                )}
-                              </Button>
-                            </>
-                          ) : (
-                            <span className="block h-[1.75rem]" aria-hidden />
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="mt-auto pt-2">
+                        {product.oem_number && (
+                          <div className="flex items-center gap-1 leading-tight">
+                            <p className="text-xs text-muted-foreground truncate flex-1 font-semibold leading-tight rounded bg-blue-50 px-1.5 py-0.5">OEM: <span className="text-blue-900">{product.oem_number}</span></p>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-foreground flex-shrink-0"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                copyOemNumber(product.oem_number);
+                              }}
+                              title="Copy OEM"
+                            >
+                              {copiedOem === product.oem_number ? (
+                                <Check className="h-3 w-3 text-green-500" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </Button>
+                          </div>
+                        )}
+                        {product.cross_reference_1 && (
+                          <div className="flex items-center gap-1 leading-tight">
+                            <p className="text-xs text-muted-foreground truncate flex-1 font-semibold leading-tight rounded bg-blue-50 px-1.5 py-0.5">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-foreground flex-shrink-0"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                copyCrossReference(product.cross_reference_1);
+                              }}
+                              title="Copy Reference"
+                            >
+                              {copiedRef === product.cross_reference_1 ? (
+                                <Check className="h-3 w-3 text-green-500" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </Button>
+                          </div>
+                        )}
+                      </div>                      
                       {/* Stock Badge */}
                       {isAdmin ? (
                         <Badge variant={product.stock_quantity > 0 ? 'default' : 'destructive'} className="text-xs mb-2">
@@ -1465,15 +1455,15 @@ const Search = () => {
 
                       {/* Prices */}
                       {!hidePrices && (
-                        <div className="mb-2 min-h-[1.75rem]">
-                          <p className="text-lg font-bold text-primary leading-tight">€{product.price.toFixed(2)}</p>
+                        <div className="mb-2">
+                          <p className="text-lg font-bold text-primary">€{product.price.toFixed(2)}</p>
                           {isAdmin && product.purchase_price && (
                             <p className="text-xs text-muted-foreground">Buy: €{product.purchase_price.toFixed(2)}</p>
                           )}
                         </div>
                       )}
                       {hidePrices && isAdmin && (
-                        <p className="text-sm text-muted-foreground mb-2 min-h-[1.75rem]">{t('common.pricesHidden')}</p>
+                        <p className="text-sm text-muted-foreground mb-2">{t('common.pricesHidden')}</p>
                       )}
                       
                       {/* Quantity Controls */}
@@ -1517,7 +1507,6 @@ const Search = () => {
                           setQuantity(product.id, 1, product.stock_quantity);
                         }}
                       />
-                      </div>
                     </CardContent>
                   </Card>
                   );
