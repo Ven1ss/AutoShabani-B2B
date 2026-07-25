@@ -1164,9 +1164,9 @@ const Search = () => {
                             </Button>
                           </div>
                         </div>
-                        <div className="mt-0.5 space-y-0">
+                        <div className="mt-0.5 space-y-0.5">
                           <div className="flex items-center gap-1 leading-none min-h-[1.25rem]">
-                            <p className="text-xs sm:text-sm text-muted-foreground font-bold leading-snug">
+                            <p className="text-xs sm:text-sm text-muted-foreground font-bold leading-snug rounded bg-blue-50 px-1.5 py-0.5">
                               <span className="text-blue-900">{product.code}</span> • <span className="text-blue-900">{product.brand}</span>
                             </p>
                             <Button
@@ -1188,7 +1188,7 @@ const Search = () => {
                           </div>
                           {product.oem_number && (
                             <div className="flex items-center gap-1 leading-none min-h-[1.25rem]">
-                              <p className="text-xs text-muted-foreground break-words font-semibold leading-snug">OEM: <span className="text-blue-900">{product.oem_number}</span></p>
+                              <p className="text-xs text-muted-foreground break-words font-semibold leading-snug rounded bg-blue-50 px-1.5 py-0.5">OEM: <span className="text-blue-900">{product.oem_number}</span></p>
                               <Button
                                 variant="ghost"
                                 size="icon"
@@ -1208,8 +1208,8 @@ const Search = () => {
                             </div>
                           )}
                           {product.cross_reference_1 && (
-                            <div className="flex items-center gap-1 leading-none min-h-[1.25rem] mt-1">
-                              <p className="text-xs text-muted-foreground break-words font-semibold leading-snug">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
+                            <div className="flex items-center gap-1 leading-none min-h-[1.25rem]">
+                              <p className="text-xs text-muted-foreground break-words font-semibold leading-snug rounded bg-blue-50 px-1.5 py-0.5">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
                               <Button
                                 variant="ghost"
                                 size="icon"
@@ -1371,9 +1371,9 @@ const Search = () => {
                           </Button>
                         </div>
                       </div>
-                      <div className="mt-1 space-y-0">
+                      <div className="mt-1 space-y-0.5">
                         <div className="flex items-center gap-2 leading-tight">
-                          <p className="text-xs text-muted-foreground flex-1 font-bold leading-tight">
+                          <p className="text-xs text-muted-foreground flex-1 font-bold leading-tight rounded bg-blue-50 px-1.5 py-0.5">
                             <span className="text-blue-900">{product.code}</span> • <span className="text-blue-900">{product.brand}</span>
                           </p>
                           <Button
@@ -1395,7 +1395,7 @@ const Search = () => {
                         </div>
                         {product.oem_number && (
                           <div className="flex items-center gap-1 leading-tight">
-                            <p className="text-xs text-muted-foreground truncate flex-1 font-semibold leading-tight">OEM: <span className="text-blue-900">{product.oem_number}</span></p>
+                            <p className="text-xs text-muted-foreground truncate flex-1 font-semibold leading-tight rounded bg-blue-50 px-1.5 py-0.5">OEM: <span className="text-blue-900">{product.oem_number}</span></p>
                             <Button
                               variant="ghost"
                               size="icon"
@@ -1415,8 +1415,8 @@ const Search = () => {
                           </div>
                         )}
                         {product.cross_reference_1 && (
-                          <div className="flex items-center gap-1 mt-1 leading-tight">
-                            <p className="text-xs text-muted-foreground truncate flex-1 font-semibold leading-tight">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
+                          <div className="flex items-center gap-1 leading-tight">
+                            <p className="text-xs text-muted-foreground truncate flex-1 font-semibold leading-tight rounded bg-blue-50 px-1.5 py-0.5">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
                             <Button
                               variant="ghost"
                               size="icon"

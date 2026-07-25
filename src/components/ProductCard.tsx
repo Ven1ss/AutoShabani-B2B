@@ -71,12 +71,12 @@ const ProductCard = ({ product, isAdmin, onAddToCart, onImageClick, isAddingToCa
           <div className="flex-1">
             <h3 className="font-bold text-sm sm:text-base line-clamp-2">{product.name}</h3>
             <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
-              <p className="font-bold"><span>{product.code}</span> • {product.brand}</p>
+              <p className="font-bold rounded bg-blue-50 px-1.5 py-0.5 w-fit"><span className="text-blue-900">{product.code}</span> • <span className="text-blue-900">{product.brand}</span></p>
               {product.cross_reference_1 && (
-                <p className="truncate">Ref: {product.cross_reference_1}</p>
+                <p className="truncate rounded bg-blue-50 px-1.5 py-0.5 w-fit">Ref: <span className="text-blue-900">{product.cross_reference_1}</span></p>
               )}
               {isAdmin && product.cross_reference_2 && (
-                <p className="truncate text-accent">Ref2: {product.cross_reference_2}</p>
+                <p className="truncate text-accent rounded bg-blue-50 px-1.5 py-0.5 w-fit">Ref2: {product.cross_reference_2}</p>
               )}
             </div>
           </div>

@@ -117,26 +117,29 @@ export function ProductQuickView({
           <div className="p-4 space-y-4">
           <div>
             <h2 className="text-xl font-bold mb-1">{product.name}</h2>
-            <p className="text-sm text-muted-foreground font-bold">
-              <span>{product.code}</span> • {product.brand}
+            <p className="text-sm text-muted-foreground font-bold rounded bg-blue-50 px-1.5 py-0.5 w-fit">
+              <span className="text-blue-900">{product.code}</span> • <span className="text-blue-900">{product.brand}</span>
             </p>
           </div>
 
           {/* Additional Info */}
           <div className="space-y-1 text-sm">
             {product.oem_number && (
-              <p className="text-muted-foreground">
-                <span className="font-medium">OEM:</span> {product.oem_number}
+              <p className="text-muted-foreground rounded bg-blue-50 px-1.5 py-0.5 w-fit">
+                <span className="font-medium">OEM:</span>{' '}
+                <span className="text-blue-900">{product.oem_number}</span>
               </p>
             )}
             {product.cross_reference_1 && (
-              <p className="text-muted-foreground">
-                <span className="font-medium">Ref:</span> {product.cross_reference_1}
+              <p className="text-muted-foreground rounded bg-blue-50 px-1.5 py-0.5 w-fit">
+                <span className="font-medium">Ref:</span>{' '}
+                <span className="text-blue-900">{product.cross_reference_1}</span>
               </p>
             )}
             {product.cross_reference_2 && (
-              <p className="text-muted-foreground break-words whitespace-normal">
-                <span className="font-medium">Ref2:</span> {product.cross_reference_2}
+              <p className="text-muted-foreground break-words whitespace-normal rounded bg-blue-50 px-1.5 py-0.5 w-fit">
+                <span className="font-medium">Ref2:</span>{' '}
+                <span className="text-blue-900">{product.cross_reference_2}</span>
               </p>
             )}
             {product.category && (

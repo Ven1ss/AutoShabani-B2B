@@ -98,9 +98,9 @@ export function FavoriteProductRow({
             </Button>
           </div>
 
-          <div className="mt-0.5 space-y-0">
+          <div className="mt-0.5 space-y-0.5">
             <div className="flex items-center gap-1 leading-none min-h-[1.25rem]">
-              <p className="text-xs sm:text-sm text-muted-foreground font-bold leading-snug">
+              <p className="text-xs sm:text-sm text-muted-foreground font-bold leading-snug rounded bg-blue-50 px-1.5 py-0.5">
                 <span className="text-blue-900">{product.code}</span>
                 {' • '}
                 <span className="text-blue-900">{product.brand}</span>
@@ -121,13 +121,13 @@ export function FavoriteProductRow({
             </div>
 
             {product.oem_number && (
-              <p className="text-xs text-muted-foreground font-semibold break-words leading-snug min-h-[1.25rem]">
+              <p className="text-xs text-muted-foreground font-semibold break-words leading-snug min-h-[1.25rem] rounded bg-blue-50 px-1.5 py-0.5 w-fit">
                 OEM: <span className="text-blue-900">{product.oem_number}</span>
               </p>
             )}
 
             {product.cross_reference_1 && (
-              <p className="text-xs text-muted-foreground mt-1 font-semibold break-words leading-snug min-h-[1.25rem]">
+              <p className="text-xs text-muted-foreground font-semibold break-words leading-snug min-h-[1.25rem] rounded bg-blue-50 px-1.5 py-0.5 w-fit">
                 Ref: <span className="text-blue-900">{product.cross_reference_1}</span>
               </p>
             )}
