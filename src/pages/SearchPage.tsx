@@ -329,12 +329,24 @@ const Search = () => {
   });
 
   // Facets always reflect the current context:
-  // - Search: brands/categories from hits, further narrowed by the other facet
+  // - Search with hits: brands/categories from hits, further narrowed by the other facet
+  // - Search with no hits: keep full catalog options so the filter sidebar stays visible
   // - Browse + category: only brands that sell in that category
   // - Browse + brands: only categories those brands appear in
   // - Browse (no facet): full catalog options
+  const catalogCategories = useMemo(() => {
+    if (filterOptions?.categories?.length) return filterOptions.categories;
+    return uniqueSortedLabels(products.map((p) => p.category));
+  }, [filterOptions, products]);
+
+  const catalogBrands = useMemo(() => {
+    if (filterOptions?.brands?.length) return filterOptions.brands;
+    return uniqueSortedLabels(products.map((p) => p.brand));
+  }, [filterOptions, products]);
+
   const availableCategories = useMemo(() => {
     if (isSearchActive) {
+      if (products.length === 0) return catalogCategories;
       const source =
         selectedBrands.length > 0
           ? products.filter((p) =>
@@ -343,17 +355,19 @@ const Search = () => {
               )
             )
           : products;
-      return uniqueSortedLabels(source.map((p) => p.category));
+      const fromHits = uniqueSortedLabels(source.map((p) => p.category));
+      return fromHits.length > 0 ? fromHits : catalogCategories;
     }
     if (hasBrandFilter) {
-      return uniqueSortedLabels(categoriesInBrands.map((p) => p.category));
+      const fromBrands = uniqueSortedLabels(categoriesInBrands.map((p) => p.category));
+      return fromBrands.length > 0 ? fromBrands : catalogCategories;
     }
-    if (filterOptions?.categories?.length) return filterOptions.categories;
-    return uniqueSortedLabels(products.map((p) => p.category));
-  }, [isSearchActive, hasBrandFilter, selectedBrands, categoriesInBrands, filterOptions, products]);
+    return catalogCategories;
+  }, [isSearchActive, hasBrandFilter, selectedBrands, categoriesInBrands, catalogCategories, products]);
 
   const availableBrands = useMemo(() => {
     if (isSearchActive) {
+      if (products.length === 0) return catalogBrands;
       const source =
         selectedCategory !== 'all'
           ? products.filter(
@@ -361,14 +375,15 @@ const Search = () => {
                 (p.category ?? '').trim().toLowerCase() === selectedCategory.trim().toLowerCase()
             )
           : products;
-      return uniqueSortedLabels(source.map((p) => p.brand));
+      const fromHits = uniqueSortedLabels(source.map((p) => p.brand));
+      return fromHits.length > 0 ? fromHits : catalogBrands;
     }
     if (hasCategoryFilter) {
-      return uniqueSortedLabels(brandsInCategory.map((p) => p.brand));
+      const fromCategory = uniqueSortedLabels(brandsInCategory.map((p) => p.brand));
+      return fromCategory.length > 0 ? fromCategory : catalogBrands;
     }
-    if (filterOptions?.brands?.length) return filterOptions.brands;
-    return uniqueSortedLabels(products.map((p) => p.brand));
-  }, [isSearchActive, hasCategoryFilter, selectedCategory, brandsInCategory, filterOptions, products]);
+    return catalogBrands;
+  }, [isSearchActive, hasCategoryFilter, selectedCategory, brandsInCategory, catalogBrands, products]);
 
   // Drop brand selections that are not available in the current category/search context
   useEffect(() => {
@@ -686,7 +701,8 @@ const Search = () => {
     selectedBrands.length > 0 ||
     priceSort !== 'lowest' ||
     !showOutOfStock;
-  const showFilters = (showCategoryFilter || showBrandFilter);
+  // Keep filters visible during an empty search so users can reset or browse
+  const showFilters = showCategoryFilter || showBrandFilter || isSearchActive || hasActiveFilters;
 
   const isBrandSelected = (brand: string) =>
     selectedBrands.some((b) => b.trim().toLowerCase() === brand.trim().toLowerCase());
