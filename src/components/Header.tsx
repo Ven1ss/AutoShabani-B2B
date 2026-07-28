@@ -61,23 +61,33 @@ const Header = () => {
   };
 
   const handleLogoClick = () => {
-    // Always navigate to search, but set a flag to prevent hero from showing
-    // when already on search page
+    // Keep hero hidden for the rest of this browser session
+    try {
+      sessionStorage.setItem('autoshabani_hero_seen', '1');
+    } catch {
+      // ignore
+    }
     if (window.location.pathname === '/search') {
-      // Set flag to indicate we're resetting, not initial loading
-      sessionStorage.setItem('search_page_visited', 'true');
-      // Trigger a state update by navigating with a timestamp to force re-render
       navigate('/search?reset=' + Date.now(), { replace: true });
     } else {
       navigate('/search');
     }
   };
 
+  const goToSearch = () => {
+    try {
+      sessionStorage.setItem('autoshabani_hero_seen', '1');
+    } catch {
+      // ignore
+    }
+    navigate('/search');
+  };
+
   const NavItems = ({ mobile = false, onItemClick = () => {} }) => (
     <>
       <Button 
         variant="ghost" 
-        onClick={() => { navigate('/search'); onItemClick(); }}
+        onClick={() => { goToSearch(); onItemClick(); }}
         className={mobile ? 'w-full justify-start' : ''}
       >
         <Search className="h-5 w-5 mr-2" />

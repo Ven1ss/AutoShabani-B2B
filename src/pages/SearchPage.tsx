@@ -31,6 +31,56 @@ import { getConsent, getStoredPreferences, setStoredPreferences } from '@/lib/co
 import { useCookieConsent } from '@/contexts/CookieConsentContext';
 
 const HERO_IMAGE_URL = '/hero-auto-parts.jpg';
+const HERO_SEEN_SESSION_KEY = 'autoshabani_hero_seen';
+
+/** PerformanceNavigationTiming.type stays "reload" for the whole SPA lifetime — only honor it once. */
+let reloadHeroResetDone = false;
+/** Reuse the first-entry decision across React Strict Mode's immediate remount. */
+let heroDecisionAt = 0;
+let heroDecisionValue = false;
+
+function readShouldShowHero(): boolean {
+  // Strict Mode remounts within the same tick — keep the same answer
+  if (Date.now() - heroDecisionAt < 100) {
+    return heroDecisionValue;
+  }
+
+  try {
+    if (!reloadHeroResetDone) {
+      reloadHeroResetDone = true;
+      const navigationEntry = performance.getEntriesByType('navigation')[0] as
+        | PerformanceNavigationTiming
+        | undefined;
+      if (navigationEntry?.type === 'reload') {
+        sessionStorage.removeItem(HERO_SEEN_SESSION_KEY);
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  const show = sessionStorage.getItem(HERO_SEEN_SESSION_KEY) !== '1';
+  if (show) {
+    // Mark immediately so leaving to Cart/Orders and coming back never resurfaces it
+    try {
+      sessionStorage.setItem(HERO_SEEN_SESSION_KEY, '1');
+    } catch {
+      // ignore
+    }
+  }
+
+  heroDecisionAt = Date.now();
+  heroDecisionValue = show;
+  return show;
+}
+
+function markHeroSeen() {
+  try {
+    sessionStorage.setItem(HERO_SEEN_SESSION_KEY, '1');
+  } catch {
+    // ignore
+  }
+}
 
 function uniqueSortedLabels(values: (string | null | undefined)[]) {
   const map = new Map<string, string>();
@@ -85,6 +135,7 @@ const Search = () => {
     if (getConsent() === 'all' && prefs && typeof prefs.showOutOfStock === 'boolean') return prefs.showOutOfStock;
     return true;
   });
+  const [brandSort, setBrandSort] = useState<'none' | 'az' | 'za'>('none');
   const { allowPreferences } = useCookieConsent();
   const isLgUp = useIsLgUp();
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -92,32 +143,8 @@ const Search = () => {
   const [priceOpen, setPriceOpen] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState('');
   const [brandQuery, setBrandQuery] = useState('');
-  const [showHero, setShowHero] = useState(() => {
-    // Check if this is an initial load or manual refresh (not navigation)
-    const navigationEntry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
-    const navigationType = navigationEntry?.type;
-    
-    // Show hero on:
-    // 1. Manual browser refresh (type === 'reload')
-    // 2. Initial page load (type === 'navigate' and no navigation flag set)
-    const isReload = navigationType === 'reload';
-    const isInitialLoad = navigationType === 'navigate' && !sessionStorage.getItem('search_page_visited');
-    
-    if (isReload) {
-      // On reload, clear the flag so hero shows again
-      sessionStorage.removeItem('search_page_visited');
-      return true;
-    }
-    
-    if (isInitialLoad) {
-      // Mark that we've visited the search page in this session
-      sessionStorage.setItem('search_page_visited', 'true');
-      return true;
-    }
-    
-    // Don't show hero on navigation (coming from another page)
-    return false;
-  });
+  const [showHero, setShowHero] = useState(() => readShouldShowHero());
+
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [copiedOem, setCopiedOem] = useState<string | null>(null);
@@ -411,7 +438,7 @@ const Search = () => {
   }, [availableCategories, isSearchActive, hasBrandFilter, selectedCategory]);
 
   // Search refinements are client-side; browse brand/category stay server-side.
-  // Stock visibility + price sort are always client-side.
+  // Stock visibility, brand A–Z, and price sort are always client-side.
   const filteredProducts = useMemo(() => {
     let result = [...products];
 
@@ -430,12 +457,21 @@ const Search = () => {
       result = result.filter((p) => (p.stock_quantity ?? 0) > 0);
     }
     return result.sort((a, b) => {
+      if (brandSort === 'az' || brandSort === 'za') {
+        const brandCmp = (a.brand ?? '').localeCompare(b.brand ?? '', undefined, {
+          sensitivity: 'base',
+          numeric: true,
+        });
+        if (brandCmp !== 0) {
+          return brandSort === 'az' ? brandCmp : -brandCmp;
+        }
+      }
       if (priceSort === 'lowest') {
         return a.price - b.price;
       }
       return b.price - a.price;
     });
-  }, [products, isSearchActive, selectedBrands, selectedCategory, priceSort, showOutOfStock]);
+  }, [products, isSearchActive, selectedBrands, selectedCategory, brandSort, priceSort, showOutOfStock]);
 
   const filteredCategories = useMemo(() => {
     const q = categoryQuery.trim().toLowerCase();
@@ -458,7 +494,7 @@ const Search = () => {
   // Reset to page 1 when filters change
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [selectedCategory, selectedBrands, priceSort, showOutOfStock, searchTerm]);
+  }, [selectedCategory, selectedBrands, brandSort, priceSort, showOutOfStock, searchTerm]);
 
   const addToCart = useMutation({
     mutationFn: async (params: { productId: string; quantity: number; stockQuantity: number }) => {
@@ -501,11 +537,13 @@ const Search = () => {
     setSelectedCategory('all');
     setSelectedBrands([]);
     setPriceSort('lowest');
+    setBrandSort('none');
     setShowOutOfStock(true);
     setSearchInput('');
     setSearchTerm('');
     setHasSearched(false);
     setShowHero(false); // Hide hero when resetting filters
+    markHeroSeen();
     setFiltersOpen(false);
   };
 
@@ -644,9 +682,11 @@ const Search = () => {
       setSelectedCategory('all');
       setSelectedBrands([]);
       setPriceSort('lowest');
+      setBrandSort('none');
       setShowOutOfStock(true);
       setHasSearched(false);
       setShowHero(false);
+      markHeroSeen();
       // Remove the reset param from URL
       setSearchParams({}, { replace: true });
     }
@@ -683,6 +723,7 @@ const Search = () => {
     setSearchTerm(searchInput);
     setHasSearched(true);
     setShowHero(false); // Hide hero when user searches
+    markHeroSeen();
     // Reset filters when doing a new search (but keep price sort)
     setSelectedCategory('all');
     setSelectedBrands([]);
@@ -700,6 +741,7 @@ const Search = () => {
     selectedCategory !== 'all' ||
     selectedBrands.length > 0 ||
     priceSort !== 'lowest' ||
+    brandSort !== 'none' ||
     !showOutOfStock;
   // Keep filters visible during an empty search so users can reset or browse
   const showFilters = showCategoryFilter || showBrandFilter || isSearchActive || hasActiveFilters;
@@ -1028,21 +1070,6 @@ const Search = () => {
                 </ToggleGroupItem>
               </ToggleGroup>
               
-              {/* Stock Status Toggle */}
-              <div className="flex items-center gap-2 px-1">
-                <Switch
-                  id="show-out-of-stock"
-                  checked={showOutOfStock}
-                  onCheckedChange={setShowOutOfStock}
-                />
-                <Label 
-                  htmlFor="show-out-of-stock" 
-                  className="text-xs sm:text-sm text-muted-foreground cursor-pointer"
-                >
-                  {t('filters.showOutOfStock')}
-                </Label>
-              </div>
-              
               {/* Admin Price Visibility Toggle */}
               {isAdmin && (
                 <Button
@@ -1057,8 +1084,41 @@ const Search = () => {
               )}
             </div>
 
-            {/* Mobile Filter Button */}
-            {showFilters && !isLgUp && (
+            <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 sm:ml-auto">
+              {/* Stock Status Toggle */}
+              <div className="flex items-center gap-2 px-1">
+                <Switch
+                  id="show-out-of-stock"
+                  checked={showOutOfStock}
+                  onCheckedChange={setShowOutOfStock}
+                />
+                <Label 
+                  htmlFor="show-out-of-stock" 
+                  className="text-xs sm:text-sm text-muted-foreground cursor-pointer"
+                >
+                  {t('filters.showOutOfStock')}
+                </Label>
+              </div>
+
+              {/* Brand A–Z sort — toolbar only, right side */}
+              <ToggleGroup
+                type="single"
+                value={brandSort === 'none' ? '' : brandSort}
+                onValueChange={(value) => {
+                  setBrandSort(value === 'az' || value === 'za' ? value : 'none');
+                }}
+                className="justify-end"
+              >
+                <ToggleGroupItem value="az" aria-label={t('filters.sortAZ')} className="h-10 px-2.5 text-xs sm:text-sm">
+                  {t('filters.sortAZ')}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="za" aria-label={t('filters.sortZA')} className="h-10 px-2.5 text-xs sm:text-sm">
+                  {t('filters.sortZA')}
+                </ToggleGroupItem>
+              </ToggleGroup>
+
+              {/* Mobile Filter Button */}
+              {showFilters && !isLgUp && (
               <Sheet
                 open={filtersOpen}
                 onOpenChange={(open) => {
@@ -1093,6 +1153,7 @@ const Search = () => {
                 </SheetContent>
               </Sheet>
             )}
+            </div>
           </div>
         </div>
 

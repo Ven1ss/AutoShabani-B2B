@@ -94,6 +94,9 @@ const translations = {
     'filters.priceLowestToHighest': 'Lowest to Highest',
     'filters.priceHighestToLowest': 'Highest to Lowest',
     'filters.showOutOfStock': 'Show out of stock',
+    'filters.sortByBrand': 'Sort by Brand',
+    'filters.sortAZ': 'Sort A-Z',
+    'filters.sortZA': 'Sort Z-A',
     
     // Favorites
     'favorites.title': 'My Favorites',
@@ -379,6 +382,9 @@ const translations = {
     'filters.priceLowestToHighest': 'Nga më i ulët te më i lartë',
     'filters.priceHighestToLowest': 'Nga më i lartë te më i ulët',
     'filters.showOutOfStock': 'Shfaq jashtë stokut',
+    'filters.sortByBrand': 'Rendit sipas Markës',
+    'filters.sortAZ': 'Rendit A-Z',
+    'filters.sortZA': 'Rendit Z-A',
     
     // Favorites
     'favorites.title': 'Produktet e Mia të Preferuara',
