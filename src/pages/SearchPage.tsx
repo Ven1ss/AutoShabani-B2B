@@ -18,7 +18,6 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ProductSkeletonList, ProductSkeletonGrid } from '@/components/ui/skeleton-card';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from '@/components/ui/pagination';
 import { ProductQuickView } from '@/components/ProductQuickView';
@@ -137,6 +136,7 @@ const Search = () => {
     return true;
   });
   const [listSort, setListSort] = useState<'none' | 'brand-az' | 'brand-za' | 'name-az' | 'name-za'>('none');
+  const [listSortOpen, setListSortOpen] = useState(false);
   const { allowPreferences } = useCookieConsent();
   const isLgUp = useIsLgUp();
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -704,7 +704,7 @@ const Search = () => {
 
   // Close filter dropdowns when clicking outside
   useEffect(() => {
-    if (!categoryOpen && !brandOpen && !priceOpen) return;
+    if (!categoryOpen && !brandOpen && !priceOpen && !listSortOpen) return;
     const onPointerDown = (event: MouseEvent | TouchEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target) return;
@@ -712,6 +712,7 @@ const Search = () => {
       setCategoryOpen(false);
       setBrandOpen(false);
       setPriceOpen(false);
+      setListSortOpen(false);
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('touchstart', onPointerDown);
@@ -719,7 +720,7 @@ const Search = () => {
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('touchstart', onPointerDown);
     };
-  }, [categoryOpen, brandOpen, priceOpen]);
+  }, [categoryOpen, brandOpen, priceOpen, listSortOpen]);
 
   if (authLoading || (user && profileLoading)) {
     return <div className="min-h-screen flex items-center justify-center">{t('common.loading')}</div>;
@@ -755,6 +756,32 @@ const Search = () => {
     !showOutOfStock;
   // Keep filters visible during an empty search so users can reset or browse
   const showFilters = showCategoryFilter || showBrandFilter || isSearchActive || hasActiveFilters;
+
+  const listSortLabel = () => {
+    switch (listSort) {
+      case 'brand-az':
+        return t('filters.sortBrandAZ');
+      case 'brand-za':
+        return t('filters.sortBrandZA');
+      case 'name-az':
+        return t('filters.sortNameAZ');
+      case 'name-za':
+        return t('filters.sortNameZA');
+      default:
+        return t('filters.sort');
+    }
+  };
+
+  const listSortOptions: Array<{
+    value: 'none' | 'brand-az' | 'brand-za' | 'name-az' | 'name-za';
+    label: string;
+  }> = [
+    { value: 'none', label: t('filters.sortDefault') },
+    { value: 'brand-az', label: t('filters.sortBrandAZ') },
+    { value: 'brand-za', label: t('filters.sortBrandZA') },
+    { value: 'name-az', label: t('filters.sortNameAZ') },
+    { value: 'name-za', label: t('filters.sortNameZA') },
+  ];
 
   const isBrandSelected = (brand: string) =>
     selectedBrands.some((b) => b.trim().toLowerCase() === brand.trim().toLowerCase());
@@ -827,6 +854,7 @@ const Search = () => {
               setCategoryOpen((open) => !open);
               setBrandOpen(false);
               setPriceOpen(false);
+              setListSortOpen(false);
               if (categoryOpen) setCategoryQuery('');
             }}
           >
@@ -896,6 +924,7 @@ const Search = () => {
               setBrandOpen((open) => !open);
               setCategoryOpen(false);
               setPriceOpen(false);
+              setListSortOpen(false);
               if (brandOpen) setBrandQuery('');
             }}
           >
@@ -960,6 +989,7 @@ const Search = () => {
             setPriceOpen((open) => !open);
             setCategoryOpen(false);
             setBrandOpen(false);
+            setListSortOpen(false);
           }}
         >
           <span className="truncate">
@@ -1110,32 +1140,48 @@ const Search = () => {
                 </Label>
               </div>
 
-              {/* Sort dropdown — brand or product name */}
-              <Select
-                value={listSort}
-                onValueChange={(value) => {
-                  if (
-                    value === 'none' ||
-                    value === 'brand-az' ||
-                    value === 'brand-za' ||
-                    value === 'name-az' ||
-                    value === 'name-za'
-                  ) {
-                    setListSort(value);
-                  }
-                }}
-              >
-                <SelectTrigger className="h-10 w-[9.5rem] sm:w-[11rem] shrink-0 text-xs sm:text-sm">
-                  <SelectValue placeholder={t('filters.sort')} />
-                </SelectTrigger>
-                <SelectContent align="end">
-                  <SelectItem value="none">{t('filters.sortDefault')}</SelectItem>
-                  <SelectItem value="brand-az">{t('filters.sortBrandAZ')}</SelectItem>
-                  <SelectItem value="brand-za">{t('filters.sortBrandZA')}</SelectItem>
-                  <SelectItem value="name-az">{t('filters.sortNameAZ')}</SelectItem>
-                  <SelectItem value="name-za">{t('filters.sortNameZA')}</SelectItem>
-                </SelectContent>
-              </Select>
+              {/* Sort dropdown — inline (no portal) so opening never shifts the page */}
+              <div className="relative shrink-0" data-filter-dropdown>
+                <Button
+                  type="button"
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={listSortOpen}
+                  className="h-10 w-[9.5rem] sm:w-[11rem] justify-between font-normal text-xs sm:text-sm px-3"
+                  onClick={() => {
+                    setListSortOpen((open) => !open);
+                    setCategoryOpen(false);
+                    setBrandOpen(false);
+                    setPriceOpen(false);
+                  }}
+                >
+                  <span className="truncate">{listSortLabel()}</span>
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+                {listSortOpen && (
+                  <div className="absolute right-0 z-30 mt-1 w-[11rem] rounded-md border bg-popover text-popover-foreground shadow-md p-1">
+                    {listSortOptions.map((option) => (
+                      <button
+                        type="button"
+                        key={option.value}
+                        className={filterOptionClass(listSort === option.value)}
+                        onClick={() => {
+                          setListSort(option.value);
+                          setListSortOpen(false);
+                        }}
+                      >
+                        <Check
+                          className={cn(
+                            'h-4 w-4 shrink-0',
+                            listSort === option.value ? 'opacity-100' : 'opacity-0'
+                          )}
+                        />
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               {/* Mobile Filter Button */}
               {showFilters && !isLgUp && (

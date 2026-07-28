@@ -121,6 +121,13 @@ All colors MUST be HSL.
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
   }
+
+  /* Prevent page shift/gap when Radix Select/Dialog locks body scroll */
+  body[data-scroll-locked] {
+    --removed-body-scroll-bar-size: 0 !important;
+    margin-right: 0 !important;
+    padding-right: env(safe-area-inset-right) !important;
+  }
 }
 
 @layer utilities {
