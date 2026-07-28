@@ -18,6 +18,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ProductSkeletonList, ProductSkeletonGrid } from '@/components/ui/skeleton-card';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious, PaginationEllipsis } from '@/components/ui/pagination';
 import { ProductQuickView } from '@/components/ProductQuickView';
@@ -135,7 +136,7 @@ const Search = () => {
     if (getConsent() === 'all' && prefs && typeof prefs.showOutOfStock === 'boolean') return prefs.showOutOfStock;
     return true;
   });
-  const [brandSort, setBrandSort] = useState<'none' | 'az' | 'za'>('none');
+  const [listSort, setListSort] = useState<'none' | 'brand-az' | 'brand-za' | 'name-az' | 'name-za'>('none');
   const { allowPreferences } = useCookieConsent();
   const isLgUp = useIsLgUp();
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -457,13 +458,22 @@ const Search = () => {
       result = result.filter((p) => (p.stock_quantity ?? 0) > 0);
     }
     return result.sort((a, b) => {
-      if (brandSort === 'az' || brandSort === 'za') {
+      if (listSort === 'brand-az' || listSort === 'brand-za') {
         const brandCmp = (a.brand ?? '').localeCompare(b.brand ?? '', undefined, {
           sensitivity: 'base',
           numeric: true,
         });
         if (brandCmp !== 0) {
-          return brandSort === 'az' ? brandCmp : -brandCmp;
+          return listSort === 'brand-az' ? brandCmp : -brandCmp;
+        }
+      }
+      if (listSort === 'name-az' || listSort === 'name-za') {
+        const nameCmp = (a.name ?? '').localeCompare(b.name ?? '', undefined, {
+          sensitivity: 'base',
+          numeric: true,
+        });
+        if (nameCmp !== 0) {
+          return listSort === 'name-az' ? nameCmp : -nameCmp;
         }
       }
       if (priceSort === 'lowest') {
@@ -471,7 +481,7 @@ const Search = () => {
       }
       return b.price - a.price;
     });
-  }, [products, isSearchActive, selectedBrands, selectedCategory, brandSort, priceSort, showOutOfStock]);
+  }, [products, isSearchActive, selectedBrands, selectedCategory, listSort, priceSort, showOutOfStock]);
 
   const filteredCategories = useMemo(() => {
     const q = categoryQuery.trim().toLowerCase();
@@ -494,7 +504,7 @@ const Search = () => {
   // Reset to page 1 when filters change
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [selectedCategory, selectedBrands, brandSort, priceSort, showOutOfStock, searchTerm]);
+  }, [selectedCategory, selectedBrands, listSort, priceSort, showOutOfStock, searchTerm]);
 
   const addToCart = useMutation({
     mutationFn: async (params: { productId: string; quantity: number; stockQuantity: number }) => {
@@ -537,7 +547,7 @@ const Search = () => {
     setSelectedCategory('all');
     setSelectedBrands([]);
     setPriceSort('lowest');
-    setBrandSort('none');
+    setListSort('none');
     setShowOutOfStock(true);
     setSearchInput('');
     setSearchTerm('');
@@ -682,7 +692,7 @@ const Search = () => {
       setSelectedCategory('all');
       setSelectedBrands([]);
       setPriceSort('lowest');
-      setBrandSort('none');
+      setListSort('none');
       setShowOutOfStock(true);
       setHasSearched(false);
       setShowHero(false);
@@ -741,7 +751,7 @@ const Search = () => {
     selectedCategory !== 'all' ||
     selectedBrands.length > 0 ||
     priceSort !== 'lowest' ||
-    brandSort !== 'none' ||
+    listSort !== 'none' ||
     !showOutOfStock;
   // Keep filters visible during an empty search so users can reset or browse
   const showFilters = showCategoryFilter || showBrandFilter || isSearchActive || hasActiveFilters;
@@ -1100,22 +1110,32 @@ const Search = () => {
                 </Label>
               </div>
 
-              {/* Brand A–Z sort — toolbar only, right side */}
-              <ToggleGroup
-                type="single"
-                value={brandSort === 'none' ? '' : brandSort}
+              {/* Sort dropdown — brand or product name */}
+              <Select
+                value={listSort}
                 onValueChange={(value) => {
-                  setBrandSort(value === 'az' || value === 'za' ? value : 'none');
+                  if (
+                    value === 'none' ||
+                    value === 'brand-az' ||
+                    value === 'brand-za' ||
+                    value === 'name-az' ||
+                    value === 'name-za'
+                  ) {
+                    setListSort(value);
+                  }
                 }}
-                className="justify-end"
               >
-                <ToggleGroupItem value="az" aria-label={t('filters.sortAZ')} className="h-10 px-2.5 text-xs sm:text-sm">
-                  {t('filters.sortAZ')}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="za" aria-label={t('filters.sortZA')} className="h-10 px-2.5 text-xs sm:text-sm">
-                  {t('filters.sortZA')}
-                </ToggleGroupItem>
-              </ToggleGroup>
+                <SelectTrigger className="h-10 w-[9.5rem] sm:w-[11rem] shrink-0 text-xs sm:text-sm">
+                  <SelectValue placeholder={t('filters.sort')} />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="none">{t('filters.sortDefault')}</SelectItem>
+                  <SelectItem value="brand-az">{t('filters.sortBrandAZ')}</SelectItem>
+                  <SelectItem value="brand-za">{t('filters.sortBrandZA')}</SelectItem>
+                  <SelectItem value="name-az">{t('filters.sortNameAZ')}</SelectItem>
+                  <SelectItem value="name-za">{t('filters.sortNameZA')}</SelectItem>
+                </SelectContent>
+              </Select>
 
               {/* Mobile Filter Button */}
               {showFilters && !isLgUp && (
