@@ -97,16 +97,7 @@ const BottomNav = () => {
           return (
             <button
               key={item.path}
-              onClick={() => {
-                if (item.path === '/search') {
-                  try {
-                    sessionStorage.setItem('autoshabani_hero_seen', '1');
-                  } catch {
-                    // ignore
-                  }
-                }
-                navigate(item.path);
-              }}
+              onClick={() => navigate(item.path)}
               className={`flex flex-col items-center justify-center flex-1 h-full min-h-[44px] relative transition-colors touch-manipulation ${
                 item.active 
                   ? 'text-primary' 

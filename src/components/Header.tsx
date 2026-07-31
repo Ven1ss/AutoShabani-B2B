@@ -61,12 +61,6 @@ const Header = () => {
   };
 
   const handleLogoClick = () => {
-    // Keep hero hidden for the rest of this browser session
-    try {
-      sessionStorage.setItem('autoshabani_hero_seen', '1');
-    } catch {
-      // ignore
-    }
     if (window.location.pathname === '/search') {
       navigate('/search?reset=' + Date.now(), { replace: true });
     } else {
@@ -75,11 +69,6 @@ const Header = () => {
   };
 
   const goToSearch = () => {
-    try {
-      sessionStorage.setItem('autoshabani_hero_seen', '1');
-    } catch {
-      // ignore
-    }
     navigate('/search');
   };
 

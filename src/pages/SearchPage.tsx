@@ -30,58 +30,6 @@ import { addProductToCart } from '@/lib/cart';
 import { getConsent, getStoredPreferences, setStoredPreferences } from '@/lib/cookies';
 import { useCookieConsent } from '@/contexts/CookieConsentContext';
 
-const HERO_IMAGE_URL = '/hero-auto-parts.jpg';
-const HERO_SEEN_SESSION_KEY = 'autoshabani_hero_seen';
-
-/** PerformanceNavigationTiming.type stays "reload" for the whole SPA lifetime — only honor it once. */
-let reloadHeroResetDone = false;
-/** Reuse the first-entry decision across React Strict Mode's immediate remount. */
-let heroDecisionAt = 0;
-let heroDecisionValue = false;
-
-function readShouldShowHero(): boolean {
-  // Strict Mode remounts within the same tick — keep the same answer
-  if (Date.now() - heroDecisionAt < 100) {
-    return heroDecisionValue;
-  }
-
-  try {
-    if (!reloadHeroResetDone) {
-      reloadHeroResetDone = true;
-      const navigationEntry = performance.getEntriesByType('navigation')[0] as
-        | PerformanceNavigationTiming
-        | undefined;
-      if (navigationEntry?.type === 'reload') {
-        sessionStorage.removeItem(HERO_SEEN_SESSION_KEY);
-      }
-    }
-  } catch {
-    // ignore
-  }
-
-  const show = sessionStorage.getItem(HERO_SEEN_SESSION_KEY) !== '1';
-  if (show) {
-    // Mark immediately so leaving to Cart/Orders and coming back never resurfaces it
-    try {
-      sessionStorage.setItem(HERO_SEEN_SESSION_KEY, '1');
-    } catch {
-      // ignore
-    }
-  }
-
-  heroDecisionAt = Date.now();
-  heroDecisionValue = show;
-  return show;
-}
-
-function markHeroSeen() {
-  try {
-    sessionStorage.setItem(HERO_SEEN_SESSION_KEY, '1');
-  } catch {
-    // ignore
-  }
-}
-
 function uniqueSortedLabels(values: (string | null | undefined)[]) {
   const map = new Map<string, string>();
   for (const value of values) {
@@ -144,7 +92,6 @@ const Search = () => {
   const [priceOpen, setPriceOpen] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState('');
   const [brandQuery, setBrandQuery] = useState('');
-  const [showHero, setShowHero] = useState(() => readShouldShowHero());
 
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
@@ -552,8 +499,6 @@ const Search = () => {
     setSearchInput('');
     setSearchTerm('');
     setHasSearched(false);
-    setShowHero(false); // Hide hero when resetting filters
-    markHeroSeen();
     setFiltersOpen(false);
   };
 
@@ -686,7 +631,6 @@ const Search = () => {
   // Handle logo click reset (when reset param is present)
   React.useEffect(() => {
     if (searchParams.get('reset')) {
-      // Reset all search state without showing hero
       setSearchInput('');
       setSearchTerm('');
       setSelectedCategory('all');
@@ -695,8 +639,6 @@ const Search = () => {
       setListSort('none');
       setShowOutOfStock(true);
       setHasSearched(false);
-      setShowHero(false);
-      markHeroSeen();
       // Remove the reset param from URL
       setSearchParams({}, { replace: true });
     }
@@ -733,8 +675,6 @@ const Search = () => {
   const handleSearch = () => {
     setSearchTerm(searchInput);
     setHasSearched(true);
-    setShowHero(false); // Hide hero when user searches
-    markHeroSeen();
     // Reset filters when doing a new search (but keep price sort)
     setSelectedCategory('all');
     setSelectedBrands([]);
@@ -1061,20 +1001,6 @@ const Search = () => {
     <div className="min-h-screen bg-secondary">
       <Header />
       
-      {showHero && (
-        <div className="relative h-40 sm:h-56 md:h-80 overflow-hidden">
-          <div 
-            className="absolute inset-0 bg-cover bg-center"
-            style={{ backgroundImage: `url(${HERO_IMAGE_URL})` }}
-          />
-          <div className="absolute inset-0 bg-gradient-hero" />
-          <div className="relative container mx-auto px-4 h-full flex flex-col justify-center items-center text-center">
-            <h1 className="text-xl sm:text-3xl md:text-5xl font-bold text-white mb-2">{t('hero.title')}</h1>
-            <p className="text-sm sm:text-base md:text-xl text-white/90">{t('hero.subtitle')}</p>
-          </div>
-        </div>
-      )}
-
       <div className="w-full max-w-[1640px] mx-auto py-4 pl-2 pr-3 sm:pl-3 sm:pr-4">
         {/* Search Bar - Mobile Optimized */}
         <div className="max-w-4xl mx-auto mb-4">
