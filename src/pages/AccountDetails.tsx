@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
@@ -13,10 +12,10 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { PhoneInput } from '@/components/PhoneInput';
 import {
   accountDetailsComplete,
-  normalizeAccountPhone,
   normalizePersonName,
   personNameError,
   phoneAccountError,
+  saveAccountDetails,
   splitFullName,
 } from '@/lib/account';
 
@@ -47,7 +46,7 @@ const AccountDetails = () => {
       navigate('/auth');
       return;
     }
-    if (accountDetailsComplete(profile)) {
+    if (accountDetailsComplete(profile, user?.user_metadata)) {
       navigate(profile?.status === 'approved' ? '/search' : '/pending');
     }
   }, [loading, profileLoading, user, profile, navigate]);
@@ -74,14 +73,14 @@ const AccountDetails = () => {
       return;
     }
 
+    if (!user) return;
     setSaving(true);
-    const { error } = await supabase.rpc('complete_account_details', {
-      p_first_name: normalizePersonName(firstName),
-      p_last_name: normalizePersonName(lastName),
-      p_phone: normalizeAccountPhone(phone),
-      p_accept_terms: true,
-      p_accept_privacy: true,
-      p_marketing: marketing,
+    const { error } = await saveAccountDetails({
+      userId: user.id,
+      firstName,
+      lastName,
+      phone,
+      marketing,
     });
     setSaving(false);
 

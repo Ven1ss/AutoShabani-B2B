@@ -148,7 +148,7 @@ const Auth = () => {
   useEffect(() => {
     if (isRecovery || passwordRecovery || confirmEmail) return;
     if (!user || profileLoading) return;
-    if (!accountDetailsComplete(profile)) {
+    if (!accountDetailsComplete(profile, user?.user_metadata)) {
       navigate('/account-details');
       return;
     }
@@ -408,7 +408,7 @@ const Auth = () => {
       setNewPassword('');
       setConfirmNewPassword('');
       window.history.replaceState({}, '', '/auth');
-      if (!accountDetailsComplete(profile)) {
+      if (!accountDetailsComplete(profile, user?.user_metadata)) {
         navigate('/account-details');
       } else {
         navigate(profile?.status === 'approved' ? '/search' : '/pending');
