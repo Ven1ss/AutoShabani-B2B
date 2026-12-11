@@ -1,3 +1,5 @@
+import { supabase } from '@/integrations/supabase/client';
+
 /** Bump this when the Terms of Use or Privacy Notice change in a way that needs a new acceptance. */
 export const TERMS_VERSION = '2026-12-11';
 
@@ -48,17 +50,80 @@ type AccountProfile = {
   terms_version?: string | null;
 } | null | undefined;
 
-export function accountDetailsComplete(profile: AccountProfile): boolean {
-  if (!profile) return false;
-  const first = profile.first_name?.trim() ?? '';
-  const last = profile.last_name?.trim() ?? '';
-  const phone = profile.phone?.trim() ?? '';
-  return (
-    first.length >= 2 &&
-    last.length >= 2 &&
-    phone.length >= 8 &&
-    Boolean(profile.terms_accepted_at) &&
-    Boolean(profile.privacy_accepted_at) &&
-    profile.terms_version === TERMS_VERSION
-  );
+type AccountMetadata = {
+  first_name?: string | null;
+  last_name?: string | null;
+  phone?: string | null;
+  terms_accepted?: boolean | string | null;
+  privacy_accepted?: boolean | string | null;
+  terms_version?: string | null;
+} | null | undefined;
+
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function accepted(value: unknown): boolean {
+  return value === true || value === 'true';
+}
+
+export function accountDetailsComplete(profile: AccountProfile, metadata?: AccountMetadata): boolean {
+  const first = textOf(profile?.first_name) || textOf(metadata?.first_name);
+  const last = textOf(profile?.last_name) || textOf(metadata?.last_name);
+  const phone = textOf(profile?.phone) || textOf(metadata?.phone);
+  const termsVersion = textOf(profile?.terms_version) || textOf(metadata?.terms_version);
+  const termsOk = Boolean(profile?.terms_accepted_at) || accepted(metadata?.terms_accepted);
+  const privacyOk = Boolean(profile?.privacy_accepted_at) || accepted(metadata?.privacy_accepted);
+  return first.length >= 2 && last.length >= 2 && phone.length >= 8 && termsOk && privacyOk && termsVersion === TERMS_VERSION;
+}
+
+function missingAccountFunction(error: { message?: string; code?: string } | null): boolean {
+  if (!error) return false;
+  return error.code === 'PGRST202' || /could not find the function|schema cache/i.test(error.message || '');
+}
+
+/** Saves identity and consent. Uses the database function when it exists, and the account metadata when the hosted database has not been migrated yet. */
+export async function saveAccountDetails(input: {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  marketing: boolean;
+}): Promise<{ error: { message: string } | null }> {
+  const firstName = normalizePersonName(input.firstName);
+  const lastName = normalizePersonName(input.lastName);
+  const phone = normalizeAccountPhone(input.phone);
+  const { error } = await supabase.rpc('complete_account_details', {
+    p_first_name: firstName,
+    p_last_name: lastName,
+    p_phone: phone,
+    p_accept_terms: true,
+    p_accept_privacy: true,
+    p_marketing: input.marketing,
+  });
+  if (!error) return { error: null };
+  if (!missingAccountFunction(error)) return { error };
+
+  await supabase
+    .from('profiles')
+    .update({
+      full_name: `${firstName} ${lastName}`,
+      phone,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', input.userId);
+
+  const { error: metadataError } = await supabase.auth.updateUser({
+    data: {
+      first_name: firstName,
+      last_name: lastName,
+      full_name: `${firstName} ${lastName}`,
+      phone,
+      terms_accepted: true,
+      privacy_accepted: true,
+      marketing_consent: input.marketing,
+      terms_version: TERMS_VERSION,
+    },
+  });
+  return { error: metadataError ? { message: metadataError.message } : null };
 }

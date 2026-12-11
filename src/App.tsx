@@ -43,7 +43,7 @@ function AccountDetailsGate() {
   const location = useLocation();
   if (loading || profileLoading || passwordRecovery || !user) return null;
   if (PUBLIC_WHILE_INCOMPLETE.includes(location.pathname)) return null;
-  if (!accountDetailsComplete(profile)) {
+  if (!accountDetailsComplete(profile, user?.user_metadata)) {
     return <Navigate to="/account-details" replace />;
   }
   return null;
