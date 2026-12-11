@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Users, Package, DollarSign, CheckCircle, XCircle, Plus, Edit, Trash2, Download, Bell, Search, Brain, TrendingUp, FileText } from 'lucide-react';
+import { Users, Package, DollarSign, CheckCircle, XCircle, Plus, Edit, Trash2, Download, Bell, Search, Brain, TrendingUp, FileText, Wallet } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -648,6 +648,13 @@ const Admin = () => {
             </CardContent>
           </Card>
         </div>
+
+        {isAdmin && (
+          <Button type="button" className="w-full sm:w-auto" onClick={() => navigate('/admin/debts')}>
+            <Wallet className="mr-2 h-4 w-4" />
+            {language === 'sq' ? 'Borxhet e Klientëve' : 'Customer Debts'}
+          </Button>
+        )}
 
         <Tabs defaultValue="orders" className="space-y-4 md:space-y-6">
           <TabsList className="flex flex-wrap gap-1 h-auto">
