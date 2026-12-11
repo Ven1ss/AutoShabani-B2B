@@ -13,7 +13,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PhoneInput } from '@/components/PhoneInput';
-import { User, Save, Loader2 } from 'lucide-react';
+import { User, Save, Loader2, KeyRound } from 'lucide-react';
+import { emailFormatError, normalizeEmail } from '@/lib/email';
 import { z } from 'zod';
 
 const emailValidation = z.string()
@@ -65,6 +66,7 @@ const Profile = () => {
 
   const [isEditing, setIsEditing] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [sendingPasswordLink, setSendingPasswordLink] = useState(false);
 
   // Fetch profile data
   const { data: profileData, isLoading } = useQuery({
@@ -155,6 +157,39 @@ const Profile = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     updateProfile.mutate(formData);
+  };
+
+  const sendPasswordLink = async () => {
+    const address = user?.email || formData.email;
+    const formatError = emailFormatError(address || '');
+    if (!address || formatError) {
+      toast({
+        variant: 'destructive',
+        title: t('common.error') || 'Error',
+        description: formatError || 'Email is missing',
+      });
+      return;
+    }
+
+    setSendingPasswordLink(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(normalizeEmail(address), {
+      redirectTo: `${window.location.origin}/auth`,
+    });
+    setSendingPasswordLink(false);
+
+    if (error) {
+      toast({
+        variant: 'destructive',
+        title: t('common.error') || 'Error',
+        description: error.message,
+      });
+      return;
+    }
+
+    toast({
+      title: t('auth.resetLinkSent'),
+      description: t('auth.resetLinkSentHint'),
+    });
   };
 
   useEffect(() => {
@@ -387,6 +422,29 @@ const Profile = () => {
                 </div>
               )}
             </form>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-card mt-4">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5" />
+              {t('profile.passwordTitle')}
+            </CardTitle>
+            <CardDescription>{t('profile.passwordDescription')}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground break-all">{user.email}</p>
+            <Button type="button" onClick={sendPasswordLink} disabled={sendingPasswordLink}>
+              {sendingPasswordLink ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  {t('common.loading')}
+                </>
+              ) : (
+                t('profile.emailPasswordLink')
+              )}
+            </Button>
           </CardContent>
         </Card>
       </div>

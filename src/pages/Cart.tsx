@@ -90,22 +90,31 @@ const Cart = () => {
       if (orderError) throw orderError;
       if (!orderId) throw new Error('Failed to place order');
 
-      try {
-        await supabase.functions.invoke('send-order-notification', {
-          body: { orderId },
-        });
-      } catch (emailError) {
-        console.error('Failed to send order notification:', emailError);
+      const { error: confirmationError } = await supabase.functions.invoke('send-order-confirmation', {
+        body: { orderId },
+      });
+      if (confirmationError) {
+        console.error('Failed to send order confirmation:', confirmationError);
       }
 
-      return { id: orderId };
+      const { error: notificationError } = await supabase.functions.invoke('send-order-notification', {
+        body: { orderId },
+      });
+      if (notificationError) {
+        console.error('Failed to send order notification:', notificationError);
+      }
+
+      return { id: orderId, confirmationFailed: Boolean(confirmationError) };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['cart'] });
       queryClient.invalidateQueries({ queryKey: ['cartData'] });
       queryClient.invalidateQueries({ queryKey: ['cartProductMap'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
-      toast({ title: t('message.orderPlaced') });
+      toast({
+        title: t('message.orderPlaced'),
+        description: result?.confirmationFailed ? t('message.orderEmailFailed') : undefined,
+      });
       navigate('/orders');
     },
     onError: (error: any) => {

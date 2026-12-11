@@ -67,9 +67,10 @@ interface PhoneInputProps {
   id?: string;
   required?: boolean;
   placeholder?: string;
+  disabled?: boolean;
 }
 
-export const PhoneInput = ({ value, onChange, id, required, placeholder }: PhoneInputProps) => {
+export const PhoneInput = ({ value, onChange, id, required, placeholder, disabled }: PhoneInputProps) => {
   const [open, setOpen] = React.useState(false);
 
   // Extract country code and number from value
@@ -112,10 +113,12 @@ export const PhoneInput = ({ value, onChange, id, required, placeholder }: Phone
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            type="button"
             variant="outline"
             role="combobox"
             aria-expanded={open}
             className="w-[140px] md:w-[160px] justify-between"
+            disabled={disabled}
           >
             <div className="flex items-center gap-2">
               <span className="text-lg">{selectedCountry.flag}</span>
@@ -161,6 +164,7 @@ export const PhoneInput = ({ value, onChange, id, required, placeholder }: Phone
         onChange={handlePhoneChange}
         placeholder={placeholder || "123456789"}
         required={required}
+        disabled={disabled}
         className="flex-1"
       />
     </div>
