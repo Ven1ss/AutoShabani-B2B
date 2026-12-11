@@ -260,6 +260,7 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     const safeCompanyName = escapeHtml(orderDetails.companyName);
+    const subjectCompany = orderDetails.companyName || "Customer";
     const safeEmail = escapeHtml(orderDetails.customerEmail);
     const safePhone = escapeHtml(orderDetails.phone);
     const safeAddress = escapeHtml(orderDetails.address);
@@ -328,7 +329,7 @@ const handler = async (req: Request): Promise<Response> => {
     const emailPayload: Record<string, unknown> = {
       from: "Auto Shabani Orders <onboarding@resend.dev>",
       to: [ADMIN_EMAIL],
-      subject: `🛒 New Order #${safeOrderId.substring(0, 8)} from ${safeCompanyName}`,
+      subject: `New order #${orderDetails.orderId.substring(0, 8)} from ${subjectCompany}`,
       html: emailHtml,
     };
     if (pdfAttachment) {

@@ -12,33 +12,22 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { z } from 'zod';
 import Header from '@/components/Header';
 import { PhoneInput } from '@/components/PhoneInput';
+import { useAuth } from '@/contexts/AuthContext';
+import { emailFormatError, emailSignupError, normalizeEmail } from '@/lib/email';
 
-// Email validation - reject common fake/disposable email patterns
-const emailValidation = z.string()
-  .email({ message: 'Please enter a valid email address' })
-  .max(255, { message: 'Email address is too long' })
-  .refine((email) => {
-    // Reject disposable email domains
-    const disposableDomains = [
-      'tempmail.com', '10minutemail.com', 'guerrillamail.com', 'mailinator.com',
-      'throwaway.email', 'temp-mail.org', 'yopmail.com', 'getnada.com',
-      'maildrop.cc', 'mohmal.com', 'fakeinbox.com', 'trashmail.com'
-    ];
-    const domain = email.split('@')[1]?.toLowerCase();
-    return !disposableDomains.some(d => domain?.includes(d));
-  }, { message: 'Please use a real email address (disposable emails are not allowed)' })
-  .refine((email) => {
-    // Reject common fake patterns
-    const fakePatterns = ['test@test', 'example@example', 'fake@fake', 'admin@admin'];
-    return !fakePatterns.some(pattern => email.toLowerCase().includes(pattern));
-  }, { message: 'Please use a real email address' })
-  .refine((email) => {
-    // Ensure email has proper domain structure
-    const parts = email.split('@');
-    if (parts.length !== 2) return false;
-    const [local, domain] = parts;
-    return local.length > 0 && domain.length > 0 && domain.includes('.');
-  }, { message: 'Please enter a valid email address with a proper domain' });
+const signupEmailField = z.string().superRefine((value, ctx) => {
+  const message = emailSignupError(value);
+  if (message) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+  }
+});
+
+const loginEmailField = z.string().superRefine((value, ctx) => {
+  const message = emailFormatError(value);
+  if (message) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+  }
+});
 
 // Phone validation - E.164 international format
 const phoneValidation = z.string()
@@ -61,7 +50,7 @@ const phoneValidation = z.string()
   }, { message: 'Please use a real phone number' });
 
 const signupSchema = z.object({
-  email: emailValidation,
+  email: signupEmailField,
   password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
   confirmPassword: z.string().min(6, { message: 'Please confirm your password' }),
   companyName: z.string().min(1, { message: 'Company name is required' }).max(200),
@@ -87,7 +76,7 @@ const signupSchema = z.object({
 
 // Login schema with email validation
 const loginSchema = z.object({
-  email: emailValidation,
+  email: loginEmailField,
   password: z.string().min(1, { message: 'Password is required' }),
 });
 
@@ -123,25 +112,26 @@ const Auth = () => {
   const [isVatRegistered, setIsVatRegistered] = useState(false);
   const [vatNumber, setVatNumber] = useState('');
   const [comment, setComment] = useState('');
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { t } = useLanguage();
+  const { user, profile, profileLoading, passwordRecovery, clearPasswordRecovery } = useAuth();
 
   useEffect(() => {
-    if (isRecoveryUrl()) {
+    if (isRecoveryUrl() || passwordRecovery) {
       setIsRecovery(true);
+      setIsReset(false);
+      setConfirmEmail(null);
     }
+  }, [passwordRecovery]);
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        setIsRecovery(true);
-        setIsReset(false);
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
+  useEffect(() => {
+    if (isRecovery || passwordRecovery || confirmEmail) return;
+    if (!user || profileLoading) return;
+    navigate(profile?.status === 'approved' ? '/search' : '/pending');
+  }, [user, profile, profileLoading, isRecovery, passwordRecovery, confirmEmail, navigate]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -200,7 +190,7 @@ const Auth = () => {
       });
 
       // Normalize email and phone before saving
-      const normalizedEmail = validatedData.email.trim().toLowerCase();
+      const normalizedEmail = normalizeEmail(validatedData.email);
       const normalizedPhone = validatedData.phone.replace(/[\s\-\(\)]/g, ''); // Remove formatting for storage
 
       const { data: signUpData, error } = await supabase.auth.signUp({
@@ -217,15 +207,31 @@ const Auth = () => {
             vat_number: validatedData.vatNumber || '',
             comment: validatedData.comment || '',
           },
-          emailRedirectTo: `${window.location.origin}/pending`,
+          emailRedirectTo: `${window.location.origin}/auth`,
         },
       });
 
       if (error) {
+        const rejectedEmail = /valid email|disposable|fake address|database error saving new user/i.test(error.message);
         toast({
           variant: 'destructive',
           title: 'Error',
-          description: error.message,
+          description: rejectedEmail
+            ? t('auth.useRealEmail')
+            : error.message,
+        });
+      } else if ((signUpData.user?.identities?.length ?? 0) === 0) {
+        toast({
+          variant: 'destructive',
+          title: t('auth.emailAlreadyRegistered'),
+          description: t('auth.emailAlreadyRegisteredHint'),
+        });
+        setIsLogin(true);
+      } else if (!signUpData.session) {
+        setConfirmEmail(normalizedEmail);
+        toast({
+          title: t('auth.confirmEmailTitle'),
+          description: t('auth.confirmEmailBody'),
         });
       } else {
         const notificationBody = {
@@ -250,10 +256,7 @@ const Auth = () => {
           }
         }
 
-        toast({
-          title: t('message.registrationSuccess'),
-          description: 'Please check your email to verify your account (if email confirmation is enabled)',
-        });
+        toast({ title: t('message.registrationSuccess') });
         navigate('/pending');
       }
     } catch (err) {
@@ -268,11 +271,18 @@ const Auth = () => {
     setLoading(false);
   };
 
-  const handlePasswordReset = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
+  const requestPasswordEmail = async (address: string) => {
+    const formatError = emailFormatError(address);
+    if (formatError) {
+      toast({
+        variant: 'destructive',
+        title: t('message.validationError'),
+        description: formatError,
+      });
+      return false;
+    }
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await supabase.auth.resetPasswordForEmail(normalizeEmail(address), {
       redirectTo: `${window.location.origin}/auth`,
     });
 
@@ -282,9 +292,40 @@ const Auth = () => {
         title: t('common.error'),
         description: error.message,
       });
+      return false;
+    }
+
+    toast({
+      title: t('auth.resetLinkSent'),
+      description: t('auth.resetLinkSentHint'),
+    });
+    return true;
+  };
+
+  const handlePasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    const sent = await requestPasswordEmail(email);
+    if (sent) setIsReset(false);
+    setLoading(false);
+  };
+
+  const handleResendConfirmation = async () => {
+    if (!confirmEmail) return;
+    setLoading(true);
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: confirmEmail,
+      options: { emailRedirectTo: `${window.location.origin}/auth` },
+    });
+    if (error) {
+      toast({
+        variant: 'destructive',
+        title: t('common.error'),
+        description: error.message,
+      });
     } else {
-      toast({ title: t('auth.resetLinkSent') });
-      setIsReset(false);
+      toast({ title: t('auth.confirmationResent') });
     }
     setLoading(false);
   };
@@ -314,6 +355,7 @@ const Auth = () => {
         title: t('common.error'),
         description: t('auth.invalidResetLink'),
       });
+      clearPasswordRecovery();
       setIsRecovery(false);
       setIsReset(true);
       setLoading(false);
@@ -330,14 +372,49 @@ const Auth = () => {
       });
     } else {
       toast({ title: t('auth.passwordUpdated') });
+      clearPasswordRecovery();
       setIsRecovery(false);
       setNewPassword('');
       setConfirmNewPassword('');
       window.history.replaceState({}, '', '/auth');
-      navigate('/search');
+      navigate(profile?.status === 'approved' ? '/search' : '/pending');
     }
     setLoading(false);
   };
+
+  if (confirmEmail) {
+    return (
+      <>
+        <Header />
+        <div className="min-h-[calc(100dvh-4rem)] flex items-start sm:items-center justify-center bg-secondary p-4 py-8 sm:py-4">
+          <Card className="w-full max-w-md shadow-elevated">
+            <CardHeader>
+              <CardTitle>{t('auth.confirmEmailTitle')}</CardTitle>
+              <CardDescription>{t('auth.confirmEmailBody')}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm font-medium break-all">{confirmEmail}</p>
+              <p className="text-sm text-muted-foreground">{t('auth.confirmEmailHint')}</p>
+              <Button type="button" className="w-full" onClick={handleResendConfirmation} disabled={loading}>
+                {t('auth.resendConfirmation')}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full"
+                onClick={() => {
+                  setConfirmEmail(null);
+                  setIsLogin(true);
+                }}
+              >
+                {t('auth.backToLogin')}
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </>
+    );
+  }
 
   if (isRecovery) {
     return (
@@ -379,6 +456,7 @@ const Auth = () => {
                   variant="ghost"
                   className="w-full"
                   onClick={() => {
+                    clearPasswordRecovery();
                     setIsRecovery(false);
                     setIsReset(true);
                   }}
@@ -481,7 +559,7 @@ const Auth = () => {
                 />
                 {!isLogin && (
                   <p className="text-xs text-muted-foreground">
-                    Please use a real business email address
+                    {t('auth.useRealEmail')}
                   </p>
                 )}
               </div>

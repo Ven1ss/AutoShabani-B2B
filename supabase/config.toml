@@ -6,6 +6,9 @@ verify_jwt = true
 [functions.send-order-notification]
 verify_jwt = true
 
+[functions.send-order-confirmation]
+verify_jwt = true
+
 [functions.send-registration-notification]
 verify_jwt = true
 

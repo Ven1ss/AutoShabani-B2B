@@ -58,6 +58,15 @@ const translations = {
     'auth.enterNewPassword': 'Enter your new password below',
     'auth.passwordUpdated': 'Password updated successfully',
     'auth.invalidResetLink': 'This reset link is invalid or has expired. Please request a new one.',
+    'auth.resetLinkSentHint': 'Open the message and choose a new password. The link expires shortly.',
+    'auth.confirmEmailTitle': 'Confirm your email',
+    'auth.confirmEmailBody': 'We sent a confirmation link. The account is created only after you open it.',
+    'auth.confirmEmailHint': 'Check your inbox and spam folder. Disposable addresses are not accepted.',
+    'auth.resendConfirmation': 'Resend confirmation email',
+    'auth.confirmationResent': 'Confirmation email sent again',
+    'auth.emailAlreadyRegistered': 'This email is already registered',
+    'auth.emailAlreadyRegisteredHint': 'Sign in, or reset the password if you no longer have it.',
+    'auth.useRealEmail': 'Use a real email address you can open. Disposable and fake addresses are not accepted.',
     'auth.yourComment': 'Your comment:',
     
     // Products
@@ -188,6 +197,9 @@ const translations = {
     'profile.updateSuccess': 'Your profile has been updated successfully',
     'profile.emailCannotChange': 'Email cannot be changed',
     'profile.emailNote': 'Email cannot be changed. Contact admin if needed.',
+    'profile.passwordTitle': 'Password',
+    'profile.passwordDescription': 'We email a secure link to this address. Open it to choose a new password.',
+    'profile.emailPasswordLink': 'Email me a password link',
     
     // Admin
     'admin.dashboard': 'Admin Dashboard',
@@ -300,6 +312,7 @@ const translations = {
     'message.registrationSuccess': 'Registration successful. Awaiting approval.',
     'message.addedToCart': 'Added to cart',
     'message.orderPlaced': 'Order placed successfully',
+    'message.orderEmailFailed': 'The order was saved, but the confirmation email could not be sent. We will still process it.',
     'message.approvalSent': 'Approval email sent',
     'message.userApproved': 'User approved',
     'message.userRejected': 'User rejected',
@@ -352,6 +365,15 @@ const translations = {
     'auth.enterNewPassword': 'Vendosni fjalëkalimin tuaj të ri më poshtë',
     'auth.passwordUpdated': 'Fjalëkalimi u përditësua me sukses',
     'auth.invalidResetLink': 'Kjo lidhje rivendosjeje është e pavlefshme ose ka skaduar. Ju lutemi kërkoni një të re.',
+    'auth.resetLinkSentHint': 'Hapni mesazhin dhe vendosni një fjalëkalim të ri. Lidhja skadon shpejt.',
+    'auth.confirmEmailTitle': 'Konfirmoni emailin',
+    'auth.confirmEmailBody': 'Dërguam një lidhje konfirmimi. Llogaria krijohet vetëm pasi ta hapni.',
+    'auth.confirmEmailHint': 'Kontrolloni kutinë hyrëse dhe spam-in. Adresat e përkohshme nuk pranohen.',
+    'auth.resendConfirmation': 'Ridërgo emailin e konfirmimit',
+    'auth.confirmationResent': 'Emaili i konfirmimit u dërgua përsëri',
+    'auth.emailAlreadyRegistered': 'Ky email është i regjistruar',
+    'auth.emailAlreadyRegisteredHint': 'Hyni, ose rivendosni fjalëkalimin nëse nuk e keni më.',
+    'auth.useRealEmail': 'Përdorni një email të vërtetë që mund ta hapni. Adresat e përkohshme dhe të rreme nuk pranohen.',
     'auth.yourComment': 'Komenti juaj:',
     
     // Products
@@ -482,6 +504,9 @@ const translations = {
     'profile.updateSuccess': 'Profili juaj u përditësua me sukses',
     'profile.emailCannotChange': 'Email-i nuk mund të ndryshohet',
     'profile.emailNote': 'Email-i nuk mund të ndryshohet. Kontaktoni administratorin nëse është e nevojshme.',
+    'profile.passwordTitle': 'Fjalëkalimi',
+    'profile.passwordDescription': 'Dërgojmë një lidhje të sigurt në këtë adresë. Hapeni për të vendosur një fjalëkalim të ri.',
+    'profile.emailPasswordLink': 'Më dërgo lidhjen e fjalëkalimit',
     
     // Admin
     'admin.dashboard': 'Paneli Admin',
@@ -594,6 +619,7 @@ const translations = {
     'message.registrationSuccess': 'Regjistrimi u krye me sukses. Në pritje të miratimit.',
     'message.addedToCart': 'U shtua në shportë',
     'message.orderPlaced': 'Porosia u vendos me sukses',
+    'message.orderEmailFailed': 'Porosia u ruajt, por emaili i konfirmimit nuk u dërgua. Ne do ta përpunojmë gjithsesi.',
     'message.approvalSent': 'Emaili i miratimit u dërgua',
     'message.userApproved': 'Përdoruesi u miratua',
     'message.userRejected': 'Përdoruesi u refuzua',

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
-import { supabase } from '@/integrations/supabase/client';
+import { clearPasswordRecoveryFlag, passwordRecoveryPending, supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
 interface AuthContextType {
@@ -14,6 +14,8 @@ interface AuthContextType {
   profileLoading: boolean;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  passwordRecovery: boolean;
+  clearPasswordRecovery: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -26,6 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isViewer, setIsViewer] = useState(false);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(passwordRecoveryPending);
   const { toast } = useToast();
 
   const fetchProfile = async (userId: string) => {
@@ -78,6 +81,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          setPasswordRecovery(true);
+        }
+        if (event === 'SIGNED_OUT') {
+          clearPasswordRecoveryFlag();
+          setPasswordRecovery(false);
+        }
         setSession(session);
         setUser(session?.user ?? null);
         setLoading(false);
@@ -100,6 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = async () => {
+    clearPasswordRecoveryFlag();
+    setPasswordRecovery(false);
     await supabase.auth.signOut();
     setUser(null);
     setSession(null);
@@ -107,6 +119,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsAdmin(false);
     setIsViewer(false);
     setProfileLoading(false);
+  };
+
+  const clearPasswordRecovery = () => {
+    clearPasswordRecoveryFlag();
+    setPasswordRecovery(false);
   };
 
   const isApproved = profile?.status === 'approved';
@@ -122,7 +139,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       profileLoading,
       signOut,
-      refreshProfile
+      refreshProfile,
+      passwordRecovery,
+      clearPasswordRecovery,
     }}>
       {children}
     </AuthContext.Provider>

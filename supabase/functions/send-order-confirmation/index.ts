@@ -1,139 +1,234 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { buildOrderConfirmation, type OrderEmailItem } from "../_shared/orderEmail.ts";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
+const RESEND_FROM_EMAIL = Deno.env.get("RESEND_FROM_EMAIL") || "Auto Shabani <onboarding@resend.dev>";
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-function escapeHtml(text: string | undefined | null): string {
-  if (!text) return '';
-  return String(text)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...corsHeaders },
+  });
 }
 
-interface OrderConfirmationRequest {
-  customerEmail: string;
-  companyName: string;
-  orderId: string;
-  orderDate: string;
-  totalAmount: number;
-  paymentMethod: string;
-  items: Array<{
-    name: string;
-    code: string;
-    brand: string;
-    quantity: number;
-    price: number;
-  }>;
-  trackingNumber?: string;
+function bearerToken(req: Request): string | null {
+  const header = req.headers.get("Authorization");
+  if (!header?.toLowerCase().startsWith("bearer ")) return null;
+  return header.slice(7).trim();
 }
 
-const handler = async (req: Request): Promise<Response> => {
+function asProfile(value: unknown): {
+  company_name?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  full_name?: string;
+} | null {
+  if (!value) return null;
+  if (Array.isArray(value)) return (value[0] as never) ?? null;
+  return value as never;
+}
+
+serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const data: OrderConfirmationRequest = await req.json();
-    
-    if (!RESEND_API_KEY) {
-      return new Response(
-        JSON.stringify({ error: "Email service not configured" }),
-        { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
+    const token = bearerToken(req);
+    if (!token) return json({ error: "Unauthorized" }, 401);
+
+    const isService = token === SUPABASE_SERVICE_ROLE_KEY;
+    const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+
+    let userId: string | null = null;
+    if (!isService) {
+      const { data: { user }, error } = await userClient.auth.getUser();
+      if (error || !user) return json({ error: "Unauthorized" }, 401);
+      userId = user.id;
     }
 
-    const itemsHtml = data.items.map(item => `
-      <tr>
-        <td style="padding: 8px; border-bottom: 1px solid #eee;">${escapeHtml(item.code)}</td>
-        <td style="padding: 8px; border-bottom: 1px solid #eee;">${escapeHtml(item.name)}</td>
-        <td style="padding: 8px; border-bottom: 1px solid #eee;">${escapeHtml(item.brand)}</td>
-        <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: center;">${item.quantity}</td>
-        <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right;">€${item.price.toFixed(2)}</td>
-        <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right;">€${(item.quantity * item.price).toFixed(2)}</td>
-      </tr>
-    `).join('');
+    const body = await req.json().catch(() => null);
+    const orderId = body?.orderId as string | undefined;
+    if (!orderId) return json({ error: "orderId is required" }, 400);
 
-    const emailHtml = `
-      <div style="font-family: Arial, sans-serif; max-width: 700px; margin: 0 auto;">
-        <h1 style="color: #333; border-bottom: 2px solid #0066cc; padding-bottom: 10px;">Order Confirmation - AUTO SHABANI</h1>
-        
-        <p>Dear ${escapeHtml(data.companyName)},</p>
-        <p>Thank you for your order! We have received your order and it is being processed.</p>
-        
-        <div style="margin: 20px 0; padding: 15px; background-color: #f5f5f5; border-radius: 5px;">
-          <h2 style="margin-top: 0; color: #0066cc;">Order Information</h2>
-          <p><strong>Order ID:</strong> ${escapeHtml(data.orderId.substring(0, 8))}</p>
-          <p><strong>Order Date:</strong> ${escapeHtml(data.orderDate)}</p>
-          <p><strong>Payment Method:</strong> ${data.paymentMethod === 'cash' ? 'Cash on Delivery' : 'Bank Transfer'}</p>
-          ${data.trackingNumber ? `<p><strong>Tracking Number:</strong> ${escapeHtml(data.trackingNumber)}</p>` : ''}
-        </div>
+    const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const { data: order, error: orderError } = await admin
+      .from("orders")
+      .select(`
+        id,
+        user_id,
+        total_amount,
+        payment_method,
+        comment,
+        created_at,
+        profiles (company_name, full_name, email, phone, address),
+        order_items (
+          quantity,
+          price,
+          products (name, code, brand)
+        )
+      `)
+      .eq("id", orderId)
+      .single();
 
-        <h3 style="color: #333;">Order Items</h3>
-        <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
-          <thead>
-            <tr style="background-color: #0066cc; color: white;">
-              <th style="padding: 10px; text-align: left;">Code</th>
-              <th style="padding: 10px; text-align: left;">Product</th>
-              <th style="padding: 10px; text-align: left;">Brand</th>
-              <th style="padding: 10px; text-align: center;">Qty</th>
-              <th style="padding: 10px; text-align: right;">Price</th>
-              <th style="padding: 10px; text-align: right;">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${itemsHtml}
-          </tbody>
-        </table>
+    if (orderError || !order) return json({ error: "Order not found" }, 404);
 
-        <div style="margin: 20px 0; padding: 15px; background-color: #d4edda; border-radius: 5px; text-align: right; border-left: 4px solid #28a745;">
-          <h2 style="margin: 0; color: #155724;">Order Total: €${data.totalAmount.toFixed(2)}</h2>
-        </div>
+    if (!isService && order.user_id !== userId) {
+      const { data: isAdmin } = await userClient.rpc("has_role", {
+        _user_id: userId,
+        _role: "admin",
+      });
+      if (!isAdmin) return json({ error: "Forbidden" }, 403);
+    }
 
-        <p style="color: #666; font-size: 12px; margin-top: 30px; border-top: 1px solid #ddd; padding-top: 15px;">
-          If you have any questions about your order, please contact us.<br>
-          Thank you for choosing Auto Shabani!
-        </p>
-      </div>
-    `;
+    const items: OrderEmailItem[] = (order.order_items || []).map((item: {
+      quantity: number;
+      price: number;
+      products: { name?: string; code?: string; brand?: string } | { name?: string; code?: string; brand?: string }[] | null;
+    }) => {
+      const product = Array.isArray(item.products) ? item.products[0] : item.products;
+      return {
+        name: product?.name || "Produkt",
+        code: product?.code || "—",
+        brand: product?.brand || "—",
+        quantity: item.quantity,
+        price: Number(item.price),
+      };
+    });
 
-    const emailResponse = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
+    if (items.length === 0) {
+      return json({ error: "Order has no items yet" }, 409);
+    }
+
+    const profile = asProfile(order.profiles);
+    let customerEmail = profile?.email?.trim().toLowerCase() || "";
+    if (!customerEmail) {
+      const { data: account } = await admin.auth.admin.getUserById(order.user_id);
+      customerEmail = account.user?.email?.trim().toLowerCase() || "";
+    }
+    if (!customerEmail) return json({ error: "Customer email is missing" }, 422);
+
+    const { data: existing } = await admin
+      .from("email_notifications")
+      .select("id, status, sent_at")
+      .eq("order_id", orderId)
+      .eq("notification_type", "order_confirmation")
+      .maybeSingle();
+
+    if (existing?.status === "sent") {
+      return json({ success: true, alreadySent: true });
+    }
+    if (existing?.status === "pending") {
+      const age = Date.now() - new Date(existing.sent_at).getTime();
+      if (age < 2 * 60 * 1000) {
+        return json({ success: true, alreadyQueued: true });
+      }
+    }
+
+    const orderDate = new Intl.DateTimeFormat("sq-AL", {
+      dateStyle: "long",
+      timeStyle: "short",
+      timeZone: "Europe/Tirane",
+    }).format(new Date(order.created_at));
+
+    const message = buildOrderConfirmation({
+      orderId: order.id,
+      companyName: profile?.company_name || "",
+      fullName: profile?.full_name || "",
+      customerEmail,
+      phone: profile?.phone || undefined,
+      address: profile?.address || undefined,
+      orderDate,
+      totalAmount: Number(order.total_amount),
+      paymentMethod: order.payment_method || "cash",
+      comment: order.comment || undefined,
+      items,
+    });
+
+    let logId = existing?.id as string | undefined;
+    if (logId) {
+      await admin.from("email_notifications").update({
+        recipient_email: customerEmail,
+        subject: message.subject,
+        status: "pending",
+        error_message: null,
+        sent_at: new Date().toISOString(),
+      }).eq("id", logId);
+    } else {
+      const { data: inserted, error: insertError } = await admin
+        .from("email_notifications")
+        .insert({
+          recipient_email: customerEmail,
+          notification_type: "order_confirmation",
+          subject: message.subject,
+          order_id: orderId,
+          status: "pending",
+        })
+        .select("id")
+        .single();
+
+      if (insertError?.code === "23505") {
+        return json({ success: true, alreadyQueued: true });
+      }
+      if (insertError) throw insertError;
+      logId = inserted.id;
+    }
+
+    if (!RESEND_API_KEY) {
+      await admin.from("email_notifications").update({
+        status: "failed",
+        error_message: "RESEND_API_KEY is not configured",
+      }).eq("id", logId);
+      return json({ error: "Email service not configured" }, 500);
+    }
+
+    const emailResponse = await fetch("https://api.resend.com/emails", {
+      method: "POST",
       headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${RESEND_API_KEY}`,
       },
       body: JSON.stringify({
-        from: "Auto Shabani <onboarding@resend.dev>",
-        to: [data.customerEmail],
-        subject: `Order Confirmation #${data.orderId.substring(0, 8)} - Auto Shabani`,
-        html: emailHtml,
+        from: RESEND_FROM_EMAIL,
+        to: [customerEmail],
+        subject: message.subject,
+        html: message.html,
+        text: message.text,
       }),
     });
 
-    const responseData = await emailResponse.json();
-
+    const responseData = await emailResponse.json().catch(() => ({}));
     if (!emailResponse.ok) {
-      throw new Error(responseData.message || 'Failed to send email');
+      const reason = responseData?.message || responseData?.name || "Failed to send email";
+      await admin.from("email_notifications").update({
+        status: "failed",
+        error_message: String(reason).slice(0, 500),
+      }).eq("id", logId);
+      return json({ error: reason }, 502);
     }
 
-    return new Response(JSON.stringify({ success: true, data: responseData }), {
-      status: 200,
-      headers: { "Content-Type": "application/json", ...corsHeaders },
-    });
-  } catch (error: any) {
-    console.error("Error in send-order-confirmation:", error);
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
-    );
-  }
-};
+    await admin.from("email_notifications").update({
+      status: "sent",
+      error_message: null,
+      sent_at: new Date().toISOString(),
+    }).eq("id", logId);
 
-serve(handler);
+    return json({ success: true, id: responseData?.id ?? null });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("send-order-confirmation:", message);
+    return json({ error: message }, 500);
+  }
+});

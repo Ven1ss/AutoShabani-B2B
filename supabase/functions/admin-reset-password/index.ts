@@ -24,7 +24,6 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
 
     // Create client with user's token to verify they're an admin
@@ -47,57 +46,26 @@ const handler = async (req: Request): Promise<Response> => {
       throw new Error('Only admins can reset passwords');
     }
 
-    const { userId, userEmail }: ResetPasswordRequest = await req.json();
-    
-    console.log(`Admin ${user.email} requesting password reset for user: ${userEmail}`);
+    const { userEmail }: ResetPasswordRequest = await req.json();
+    const normalizedEmail = userEmail?.trim().toLowerCase();
+    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      throw new Error('A valid email address is required');
+    }
 
-    // Create admin client to send password reset
-    const adminClient = createClient(supabaseUrl, supabaseServiceKey);
+    console.log(`Admin ${user.email} requesting password reset for user: ${normalizedEmail}`);
 
-    // Generate password reset link
-    const { data, error } = await adminClient.auth.admin.generateLink({
-      type: 'recovery',
-      email: userEmail,
-      options: {
-        redirectTo: `${req.headers.get('origin') || Deno.env.get('APP_URL') || 'http://localhost:8080'}/auth`,
-      }
+    const publicClient = createClient(supabaseUrl, supabaseAnonKey);
+    const origin = req.headers.get('origin') || Deno.env.get('APP_URL') || 'http://localhost:8080';
+    const { error } = await publicClient.auth.resetPasswordForEmail(normalizedEmail, {
+      redirectTo: `${origin.replace(/\/$/, '')}/auth`,
     });
 
     if (error) {
-      console.error('Error generating reset link:', error);
+      console.error('Error sending password reset:', error);
       throw error;
     }
 
-    console.log(`Password reset link generated for ${userEmail}`);
-
-    // Send password reset email using Resend
-    const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-    if (RESEND_API_KEY && data?.properties?.action_link) {
-      const emailResponse = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${RESEND_API_KEY}`,
-        },
-        body: JSON.stringify({
-          from: "Auto Shabani <onboarding@resend.dev>",
-          to: [userEmail],
-          subject: "Password Reset - Auto Shabani",
-          html: `
-            <h1>Password Reset Request</h1>
-            <p>An administrator has initiated a password reset for your account.</p>
-            <p>Click the link below to set a new password:</p>
-            <p><a href="${data.properties.action_link}" style="background-color: #0066cc; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px; display: inline-block;">Reset Password</a></p>
-            <p>If you did not request this, please contact support.</p>
-            <hr>
-            <p style="color: #666; font-size: 12px;">Auto Shabani B2B Platform</p>
-          `,
-        }),
-      });
-
-      const emailResult = await emailResponse.json();
-      console.log('Email sent:', emailResult);
-    }
+    console.log(`Password reset email sent to ${normalizedEmail}`);
 
     return new Response(
       JSON.stringify({ success: true, message: 'Password reset email sent' }),
