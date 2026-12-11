@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,7 @@ import Header from '@/components/Header';
 import { PhoneInput } from '@/components/PhoneInput';
 import { useAuth } from '@/contexts/AuthContext';
 import { emailFormatError, emailSignupError, normalizeEmail } from '@/lib/email';
+import { accountDetailsComplete, normalizePersonName, personNameError } from '@/lib/account';
 
 const signupEmailField = z.string().superRefine((value, ctx) => {
   const message = emailSignupError(value);
@@ -54,13 +55,26 @@ const signupSchema = z.object({
   password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
   confirmPassword: z.string().min(6, { message: 'Please confirm your password' }),
   companyName: z.string().min(1, { message: 'Company name is required' }).max(200),
-  fullName: z.string().max(200).optional(),
+  firstName: z.string().superRefine((value, ctx) => {
+    const message = personNameError(value);
+    if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+  }),
+  lastName: z.string().superRefine((value, ctx) => {
+    const message = personNameError(value);
+    if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+  }),
+  acceptTerms: z.boolean(),
+  acceptPrivacy: z.boolean(),
+  marketing: z.boolean(),
   phone: phoneValidation,
   address: z.string().min(1, { message: 'Address is required' }).max(500),
   fiscalNumber: z.string().max(50).optional(),
   isVatRegistered: z.boolean(),
   vatNumber: z.string().max(50).optional(),
   comment: z.string().max(1000).optional(),
+}).refine((data) => data.acceptTerms && data.acceptPrivacy, {
+  message: 'consent',
+  path: ['acceptTerms'],
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match",
   path: ["confirmPassword"],
@@ -105,7 +119,11 @@ const Auth = () => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [companyName, setCompanyName] = useState('');
-  const [fullName, setFullName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [acceptPrivacy, setAcceptPrivacy] = useState(false);
+  const [marketing, setMarketing] = useState(false);
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [fiscalNumber, setFiscalNumber] = useState('');
@@ -130,6 +148,10 @@ const Auth = () => {
   useEffect(() => {
     if (isRecovery || passwordRecovery || confirmEmail) return;
     if (!user || profileLoading) return;
+    if (!accountDetailsComplete(profile)) {
+      navigate('/account-details');
+      return;
+    }
     navigate(profile?.status === 'approved' ? '/search' : '/pending');
   }, [user, profile, profileLoading, isRecovery, passwordRecovery, confirmEmail, navigate]);
 
@@ -165,7 +187,6 @@ const Auth = () => {
       });
     } else {
       toast({ title: t('message.loginSuccess') });
-      navigate('/search');
     }
     setLoading(false);
   };
@@ -180,7 +201,11 @@ const Auth = () => {
         password,
         confirmPassword,
         companyName,
-        fullName,
+        firstName,
+        lastName,
+        acceptTerms,
+        acceptPrivacy,
+        marketing,
         phone,
         address,
         fiscalNumber,
@@ -199,7 +224,12 @@ const Auth = () => {
         options: {
           data: {
             company_name: validatedData.companyName,
-            full_name: validatedData.fullName ?? '',
+            first_name: normalizePersonName(validatedData.firstName),
+            last_name: normalizePersonName(validatedData.lastName),
+            full_name: `${normalizePersonName(validatedData.firstName)} ${normalizePersonName(validatedData.lastName)}`,
+            terms_accepted: true,
+            privacy_accepted: true,
+            marketing_consent: validatedData.marketing,
             phone: normalizedPhone,
             address: validatedData.address,
             fiscal_number: validatedData.fiscalNumber ?? '',
@@ -237,7 +267,7 @@ const Auth = () => {
         const notificationBody = {
           email: normalizedEmail,
           companyName: validatedData.companyName,
-          fullName: validatedData.fullName ?? '',
+          fullName: `${normalizePersonName(validatedData.firstName)} ${normalizePersonName(validatedData.lastName)}`,
           phone: normalizedPhone,
           address: validatedData.address,
           fiscalNumber: validatedData.fiscalNumber ?? '',
@@ -261,10 +291,11 @@ const Auth = () => {
       }
     } catch (err) {
       if (err instanceof z.ZodError) {
+        const consentIssue = err.errors.some((issue) => issue.message === 'consent');
         toast({
           variant: 'destructive',
           title: t('message.validationError'),
-          description: err.errors[0].message,
+          description: consentIssue ? t('account.mustAccept') : err.errors[0].message,
         });
       }
     }
@@ -377,7 +408,11 @@ const Auth = () => {
       setNewPassword('');
       setConfirmNewPassword('');
       window.history.replaceState({}, '', '/auth');
-      navigate(profile?.status === 'approved' ? '/search' : '/pending');
+      if (!accountDetailsComplete(profile)) {
+        navigate('/account-details');
+      } else {
+        navigate(profile?.status === 'approved' ? '/search' : '/pending');
+      }
     }
     setLoading(false);
   };
@@ -536,14 +571,27 @@ const Auth = () => {
                       required
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="fullName">{t('auth.fullName')} (optional)</Label>
-                    <Input
-                      id="fullName"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder={t('auth.fullName')}
-                    />
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="firstName">{t('auth.firstName')}</Label>
+                      <Input
+                        id="firstName"
+                        value={firstName}
+                        onChange={(e) => setFirstName(e.target.value)}
+                        autoComplete="given-name"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="lastName">{t('auth.lastName')}</Label>
+                      <Input
+                        id="lastName"
+                        value={lastName}
+                        onChange={(e) => setLastName(e.target.value)}
+                        autoComplete="family-name"
+                        required
+                      />
+                    </div>
                   </div>
                 </>
               )}
@@ -638,6 +686,48 @@ const Auth = () => {
                   required
                 />
               </div>
+              {!isLogin && (
+                <div className="space-y-3 rounded-md border bg-muted/40 p-3">
+                  <div className="flex items-start gap-3">
+                    <Checkbox
+                      id="acceptTerms"
+                      checked={acceptTerms}
+                      onCheckedChange={(checked) => setAcceptTerms(checked === true)}
+                    />
+                    <Label htmlFor="acceptTerms" className="cursor-pointer text-sm font-normal leading-5">
+                      {t('account.acceptTermsPrefix')}{' '}
+                      <Link to="/terms" className="underline underline-offset-4" target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
+                        {t('account.termsLink')}
+                      </Link>
+                      .
+                    </Label>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <Checkbox
+                      id="acceptPrivacy"
+                      checked={acceptPrivacy}
+                      onCheckedChange={(checked) => setAcceptPrivacy(checked === true)}
+                    />
+                    <Label htmlFor="acceptPrivacy" className="cursor-pointer text-sm font-normal leading-5">
+                      {t('account.acceptPrivacyPrefix')}{' '}
+                      <Link to="/privacy" className="underline underline-offset-4" target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
+                        {t('account.privacyLink')}
+                      </Link>
+                      . {t('account.acceptPrivacySuffix')}
+                    </Label>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <Checkbox
+                      id="marketing"
+                      checked={marketing}
+                      onCheckedChange={(checked) => setMarketing(checked === true)}
+                    />
+                    <Label htmlFor="marketing" className="cursor-pointer text-sm font-normal leading-5">
+                      {t('account.marketing')}
+                    </Label>
+                  </div>
+                </div>
+              )}
               {!isLogin && (
                 <div className="space-y-2">
                   <Label htmlFor="confirmPassword">{t('auth.confirmPassword')}</Label>

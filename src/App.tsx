@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { accountDetailsComplete } from "@/lib/account";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { CookieConsentProvider } from "@/contexts/CookieConsentContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -20,6 +21,8 @@ const Profile = lazy(() => import("./pages/Profile"));
 const Favorites = lazy(() => import("./pages/Favorites"));
 const Admin = lazy(() => import("./pages/Admin"));
 const PendingApproval = lazy(() => import("./pages/PendingApproval"));
+const AccountDetails = lazy(() => import("./pages/AccountDetails"));
+const LegalDocumentPage = lazy(() => import("./pages/LegalDocument"));
 const Install = lazy(() => import("./pages/Install"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -31,6 +34,19 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+const PUBLIC_WHILE_INCOMPLETE = ["/auth", "/terms", "/privacy", "/account-details", "/install"];
+
+function AccountDetailsGate() {
+  const { user, profile, loading, profileLoading, passwordRecovery } = useAuth();
+  const location = useLocation();
+  if (loading || profileLoading || passwordRecovery || !user) return null;
+  if (PUBLIC_WHILE_INCOMPLETE.includes(location.pathname)) return null;
+  if (!accountDetailsComplete(profile)) {
+    return <Navigate to="/account-details" replace />;
+  }
+  return null;
+}
 
 function PasswordRecoveryRedirect() {
   const { passwordRecovery } = useAuth();
@@ -58,6 +74,7 @@ const App = () => (
               <Sonner />
               <BrowserRouter>
               <PasswordRecoveryRedirect />
+              <AccountDetailsGate />
               <AppShell>
                 <Suspense fallback={<PageLoader />}>
                   <Routes>
@@ -70,6 +87,9 @@ const App = () => (
                     <Route path="/favorites" element={<Favorites />} />
                     <Route path="/admin" element={<Admin />} />
                     <Route path="/pending" element={<PendingApproval />} />
+                    <Route path="/account-details" element={<AccountDetails />} />
+                    <Route path="/terms" element={<LegalDocumentPage kind="terms" />} />
+                    <Route path="/privacy" element={<LegalDocumentPage kind="privacy" />} />
                     <Route path="/install" element={<Install />} />
                     <Route path="*" element={<NotFound />} />
                   </Routes>

@@ -15,6 +15,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { PhoneInput } from '@/components/PhoneInput';
 import { User, Save, Loader2, KeyRound } from 'lucide-react';
 import { emailFormatError, normalizeEmail } from '@/lib/email';
+import { normalizePersonName, personNameError, splitFullName } from '@/lib/account';
 import { z } from 'zod';
 
 const emailValidation = z.string()
@@ -27,7 +28,14 @@ const phoneValidation = z.string()
 
 const profileSchema = z.object({
   company_name: z.string().min(1, { message: 'Company name is required' }),
-  full_name: z.string().optional(),
+  first_name: z.string().superRefine((value, ctx) => {
+    const message = personNameError(value);
+    if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+  }),
+  last_name: z.string().superRefine((value, ctx) => {
+    const message = personNameError(value);
+    if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+  }),
   email: emailValidation,
   phone: phoneValidation,
   address: z.string().min(1, { message: 'Address is required' }),
@@ -54,7 +62,8 @@ const Profile = () => {
 
   const [formData, setFormData] = useState({
     company_name: '',
-    full_name: '',
+    first_name: '',
+    last_name: '',
     email: '',
     phone: '',
     address: '',
@@ -87,9 +96,11 @@ const Profile = () => {
   // Update form when profile data loads
   useEffect(() => {
     if (profileData) {
+      const split = splitFullName(profileData.full_name);
       setFormData({
         company_name: profileData.company_name || '',
-        full_name: profileData.full_name || '',
+        first_name: profileData.first_name || split.first,
+        last_name: profileData.last_name || split.last,
         email: profileData.email || '',
         phone: profileData.phone || '',
         address: profileData.address || '',
@@ -111,11 +122,15 @@ const Profile = () => {
       // Normalize phone
       const normalizedPhone = validated.phone.replace(/[\s\-\(\)]/g, '');
       
+      const given = normalizePersonName(validated.first_name);
+      const family = normalizePersonName(validated.last_name);
       const { error } = await supabase
         .from('profiles')
         .update({
           company_name: validated.company_name,
-          full_name: validated.full_name || null,
+          first_name: given,
+          last_name: family,
+          full_name: `${given} ${family}`,
           phone: normalizedPhone,
           address: validated.address,
           fiscal_number: validated.fiscal_number || null,
@@ -258,15 +273,36 @@ const Profile = () => {
                 </div>
 
                 <div>
-                  <Label htmlFor="full_name">
-                    {t('auth.fullName') || 'Full Name'}
-                  </Label>
+                  <Label htmlFor="first_name">{t('auth.firstName')}</Label>
                   <Input
-                    id="full_name"
-                    value={formData.full_name}
-                    onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
+                    id="first_name"
+                    value={formData.first_name}
+                    onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
                     disabled={!isEditing}
+                    autoComplete="given-name"
+                    className={errors.first_name ? 'border-destructive' : ''}
                   />
+                  {errors.first_name && (
+                    <p className="text-sm text-destructive mt-1">{errors.first_name}</p>
+                  )}
+                </div>
+
+                <div>
+                  <Label htmlFor="last_name">{t('auth.lastName')}</Label>
+                  <Input
+                    id="last_name"
+                    value={formData.last_name}
+                    onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
+                    disabled={!isEditing}
+                    autoComplete="family-name"
+                    className={errors.last_name ? 'border-destructive' : ''}
+                  />
+                  {errors.last_name && (
+                    <p className="text-sm text-destructive mt-1">{errors.last_name}</p>
+                  )}
+                  {profileData?.terms_accepted_at && (
+                    <p className="text-xs text-muted-foreground mt-1">{t('profile.consentNote')}</p>
+                  )}
                 </div>
 
                 <div>
@@ -402,9 +438,11 @@ const Profile = () => {
                       setIsEditing(false);
                       setErrors({});
                       if (profileData) {
+                        const split = splitFullName(profileData.full_name);
                         setFormData({
                           company_name: profileData.company_name || '',
-                          full_name: profileData.full_name || '',
+                          first_name: profileData.first_name || split.first,
+                          last_name: profileData.last_name || split.last,
                           email: profileData.email || '',
                           phone: profileData.phone || '',
                           address: profileData.address || '',
