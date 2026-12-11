@@ -341,11 +341,18 @@ export type Database = {
           created_at: string
           email: string
           fiscal_number: string | null
+          first_name: string | null
           full_name: string | null
           id: string
           is_vat_registered: boolean | null
+          last_name: string | null
+          marketing_consent: boolean
+          marketing_consent_at: string | null
           phone: string
+          privacy_accepted_at: string | null
           status: Database["public"]["Enums"]["approval_status"]
+          terms_accepted_at: string | null
+          terms_version: string | null
           updated_at: string
           vat_number: string | null
         }
@@ -356,11 +363,18 @@ export type Database = {
           created_at?: string
           email: string
           fiscal_number?: string | null
+          first_name?: string | null
           full_name?: string | null
           id: string
           is_vat_registered?: boolean | null
+          last_name?: string | null
+          marketing_consent?: boolean
+          marketing_consent_at?: string | null
           phone: string
+          privacy_accepted_at?: string | null
           status?: Database["public"]["Enums"]["approval_status"]
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           updated_at?: string
           vat_number?: string | null
         }
@@ -371,11 +385,18 @@ export type Database = {
           created_at?: string
           email?: string
           fiscal_number?: string | null
+          first_name?: string | null
           full_name?: string | null
           id?: string
           is_vat_registered?: boolean | null
+          last_name?: string | null
+          marketing_consent?: boolean
+          marketing_consent_at?: string | null
           phone?: string
+          privacy_accepted_at?: string | null
           status?: Database["public"]["Enums"]["approval_status"]
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           updated_at?: string
           vat_number?: string | null
         }
@@ -643,6 +664,17 @@ export type Database = {
           p_window_minutes?: number
         }
         Returns: boolean
+      }
+      complete_account_details: {
+        Args: {
+          p_first_name: string
+          p_last_name: string
+          p_phone: string
+          p_accept_terms: boolean
+          p_accept_privacy: boolean
+          p_marketing?: boolean
+        }
+        Returns: undefined
       }
       place_order_secure: {
         Args: {

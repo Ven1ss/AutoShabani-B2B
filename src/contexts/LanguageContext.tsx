@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react';
 import { getConsent, getStoredPreferences, setStoredPreferences } from '@/lib/cookies';
 
 type Language = 'en' | 'sq';
@@ -37,6 +37,8 @@ const translations = {
     'auth.confirmPassword': 'Confirm Password',
     'auth.companyName': 'Company Name',
     'auth.fullName': 'Name & Surname',
+    'auth.firstName': 'Name',
+    'auth.lastName': 'Surname',
     'auth.phone': 'Phone',
     'auth.address': 'Address',
     'auth.comment': 'Comments',
@@ -200,6 +202,18 @@ const translations = {
     'profile.passwordTitle': 'Password',
     'profile.passwordDescription': 'We email a secure link to this address. Open it to choose a new password.',
     'profile.emailPasswordLink': 'Email me a password link',
+    'profile.consentNote': 'You accepted the Terms of Use and the Privacy Notice.',
+    'account.title': 'Your details',
+    'account.description': 'Before you continue, confirm who you are and accept the terms. This is required for every email account.',
+    'account.acceptTermsPrefix': 'I accept the',
+    'account.termsLink': 'Terms of Use',
+    'account.acceptPrivacyPrefix': 'I have read the',
+    'account.privacyLink': 'Privacy Notice',
+    'account.acceptPrivacySuffix': 'I understand that my name, surname, phone number, and account details are used to run my account and orders.',
+    'account.marketing': 'Optional: email me product news and offers. I can withdraw this at any time.',
+    'account.mustAccept': 'Please accept the Terms of Use and the Privacy Notice.',
+    'account.continue': 'Save and continue',
+    'account.saved': 'Your details were saved',
     
     // Admin
     'admin.dashboard': 'Admin Dashboard',
@@ -344,6 +358,8 @@ const translations = {
     'auth.confirmPassword': 'Konfirmo Fjalëkalimin',
     'auth.companyName': 'Emri i Kompanisë',
     'auth.fullName': 'Emri dhe Mbiemri',
+    'auth.firstName': 'Emri',
+    'auth.lastName': 'Mbiemri',
     'auth.phone': 'Telefoni',
     'auth.address': 'Adresa',
     'auth.comment': 'Komente',
@@ -507,6 +523,18 @@ const translations = {
     'profile.passwordTitle': 'Fjalëkalimi',
     'profile.passwordDescription': 'Dërgojmë një lidhje të sigurt në këtë adresë. Hapeni për të vendosur një fjalëkalim të ri.',
     'profile.emailPasswordLink': 'Më dërgo lidhjen e fjalëkalimit',
+    'profile.consentNote': 'Keni pranuar Kushtet e Përdorimit dhe Njoftimin e Privatësisë.',
+    'account.title': 'Të dhënat tuaja',
+    'account.description': 'Para se të vazhdoni, konfirmoni kush jeni dhe pranoni kushtet. Kjo kërkohet për çdo llogari me email.',
+    'account.acceptTermsPrefix': 'I pranoj',
+    'account.termsLink': 'Kushtet e Përdorimit',
+    'account.acceptPrivacyPrefix': 'E kam lexuar',
+    'account.privacyLink': 'Njoftimin e Privatësisë',
+    'account.acceptPrivacySuffix': 'E kuptoj që emri, mbiemri, telefoni dhe të dhënat e llogarisë përdoren për llogarinë dhe porositë e mia.',
+    'account.marketing': 'Opsionale: më dërgoni lajme dhe oferta me email. Mund ta tërheq këtë në çdo kohë.',
+    'account.mustAccept': 'Ju lutemi pranoni Kushtet e Përdorimit dhe Njoftimin e Privatësisë.',
+    'account.continue': 'Ruaj dhe vazhdo',
+    'account.saved': 'Të dhënat u ruajtën',
     
     // Admin
     'admin.dashboard': 'Paneli Admin',
@@ -643,6 +671,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       setStoredPreferences({ ...getStoredPreferences(), language: lang });
     }
   }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = language === 'sq' ? 'sq' : 'en';
+  }, [language]);
 
   const t = (key: string): string => {
     return translations[language][key as keyof typeof translations.en] || key;
