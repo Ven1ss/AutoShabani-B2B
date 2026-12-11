@@ -665,6 +665,108 @@ export type Database = {
         }
         Returns: boolean
       }
+      debt_find_matches: {
+        Args: {
+          p_full_name: string
+          p_phone: string
+          p_email: string
+          p_company_name: string
+          p_exclude?: string | null
+        }
+        Returns: Json
+      }
+      debt_save_customer: {
+        Args: {
+          p_id: string | null
+          p_full_name: string
+          p_company_name: string
+          p_phone: string
+          p_address: string
+          p_username: string
+          p_email: string
+          p_notes: string
+          p_acknowledge?: boolean
+        }
+        Returns: Json
+      }
+      debt_archive_customer: {
+        Args: { p_id: string; p_archive: boolean }
+        Returns: Json
+      }
+      debt_create_invoice: {
+        Args: {
+          p_customer_id: string
+          p_invoice_number: string
+          p_purchase_date: string
+          p_due_date: string | null
+          p_description: string
+          p_notes: string
+          p_items: Json
+        }
+        Returns: Json
+      }
+      debt_update_invoice: {
+        Args: {
+          p_invoice_id: string
+          p_invoice_number: string
+          p_purchase_date: string
+          p_due_date: string | null
+          p_description: string
+          p_notes: string
+          p_items: Json | null
+        }
+        Returns: Json
+      }
+      debt_void_invoice: {
+        Args: { p_invoice_id: string; p_reason: string }
+        Returns: Json
+      }
+      debt_record_payment: {
+        Args: {
+          p_customer_id: string
+          p_payment_date: string
+          p_amount: number
+          p_method: string
+          p_reference: string
+          p_notes: string
+          p_allocations: Json
+        }
+        Returns: Json
+      }
+      debt_reverse_payment: {
+        Args: { p_payment_id: string; p_reason: string }
+        Returns: Json
+      }
+      debt_customer_detail: {
+        Args: { p_customer_id: string }
+        Returns: Json
+      }
+      debt_search_customers: {
+        Args: {
+          p_query?: string
+          p_filter?: string
+          p_sort?: string
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: Json
+      }
+      debt_dashboard: {
+        Args: { p_from: string; p_to: string }
+        Returns: Json
+      }
+      debt_aging: {
+        Args: { p_bucket?: string | null }
+        Returns: Json
+      }
+      debt_report: {
+        Args: { p_from: string; p_to: string }
+        Returns: Json
+      }
+      debt_audit_log: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
       complete_account_details: {
         Args: {
           p_first_name: string

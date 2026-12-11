@@ -20,6 +20,7 @@ const Orders = lazy(() => import("./pages/Orders"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Favorites = lazy(() => import("./pages/Favorites"));
 const Admin = lazy(() => import("./pages/Admin"));
+const AdminDebts = lazy(() => import("./pages/AdminDebts"));
 const PendingApproval = lazy(() => import("./pages/PendingApproval"));
 const AccountDetails = lazy(() => import("./pages/AccountDetails"));
 const LegalDocumentPage = lazy(() => import("./pages/LegalDocument"));
@@ -86,6 +87,8 @@ const App = () => (
                     <Route path="/profile" element={<Profile />} />
                     <Route path="/favorites" element={<Favorites />} />
                     <Route path="/admin" element={<Admin />} />
+                    <Route path="/admin/debts" element={<AdminDebts />} />
+                    <Route path="/admin/debts/customers/:customerId" element={<AdminDebts />} />
                     <Route path="/pending" element={<PendingApproval />} />
                     <Route path="/account-details" element={<AccountDetails />} />
                     <Route path="/terms" element={<LegalDocumentPage kind="terms" />} />
