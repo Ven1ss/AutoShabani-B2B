@@ -1,5 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
+import * as ledger from '@/lib/debtLedger';
+import { missingDebtFunction, readLedger, writeLedger } from '@/lib/debtStore';
 
 export type DebtStatus = 'unpaid' | 'partial' | 'paid' | 'overdue' | 'void';
 export type DebtMethod = 'cash' | 'bank_transfer' | 'other';
@@ -223,10 +225,14 @@ export function debtErrorText(error: DebtError, fallback: string): string {
   return message || fallback;
 }
 
-async function call<T>(promise: PromiseLike<{ data: Json | null; error: DebtError | null }>): Promise<T> {
+async function call<T>(
+  promise: PromiseLike<{ data: Json | null; error: DebtError | null }>,
+  fallback: () => Promise<T>,
+): Promise<T> {
   const { data, error } = await promise;
-  if (error) throw error;
-  return data as T;
+  if (!error) return data as T;
+  if (missingDebtFunction(error)) return fallback();
+  throw error;
 }
 
 export function searchCustomers(query: string, filter: DebtFilter, sort: DebtSort, limit: number, offset: number) {
@@ -236,30 +242,30 @@ export function searchCustomers(query: string, filter: DebtFilter, sort: DebtSor
     p_sort: sort,
     p_limit: limit,
     p_offset: offset,
-  }));
+  }), () => readLedger((book, today) => ledger.searchCustomers(book, query, filter, sort, limit, offset, today) as { total: number; rows: DebtCustomerRow[] }));
 }
 
 export function loadDashboard(from: string, to: string) {
-  return call<DebtDashboard>(supabase.rpc('debt_dashboard', { p_from: from, p_to: to }));
+  return call<DebtDashboard>(supabase.rpc('debt_dashboard', { p_from: from, p_to: to }), () => readLedger((book, today) => ledger.dashboard(book, from, to, today) as DebtDashboard));
 }
 
 export function loadCustomer(id: string) {
-  return call<DebtDetail>(supabase.rpc('debt_customer_detail', { p_customer_id: id }));
+  return call<DebtDetail>(supabase.rpc('debt_customer_detail', { p_customer_id: id }), () => readLedger((book, today) => ledger.customerDetail(book, id, today) as DebtDetail));
 }
 
 export function loadAging(bucket: string | null) {
-  return call<DebtAging>(supabase.rpc('debt_aging', { p_bucket: bucket }));
+  return call<DebtAging>(supabase.rpc('debt_aging', { p_bucket: bucket }), () => readLedger((book, today) => ledger.aging(book, bucket, today) as DebtAging));
 }
 
 export function loadReport(from: string, to: string) {
-  return call<DebtReport>(supabase.rpc('debt_report', { p_from: from, p_to: to }));
+  return call<DebtReport>(supabase.rpc('debt_report', { p_from: from, p_to: to }), () => readLedger((book, today) => ledger.report(book, from, to, today) as DebtReport));
 }
 
 export function loadAudit(limit: number, offset: number) {
   return call<{ total: number; rows: DebtAuditRow[] }>(supabase.rpc('debt_audit_log', {
     p_limit: limit,
     p_offset: offset,
-  }));
+  }), () => readLedger((book) => ledger.auditLog(book, limit, offset) as { total: number; rows: DebtAuditRow[] }));
 }
 
 export interface CustomerInput {
@@ -285,14 +291,14 @@ export function saveCustomer(input: CustomerInput) {
     p_email: input.email,
     p_notes: input.notes,
     p_acknowledge: input.acknowledge,
-  }));
+  }), () => writeLedger((book, ctx) => ledger.saveCustomer(book, input, ctx) as { ledger: ledger.Ledger; result: DebtCustomer }));
 }
 
 export function archiveCustomer(id: string, archive: boolean) {
   return call<{ id: string; archived_at: string | null }>(supabase.rpc('debt_archive_customer', {
     p_id: id,
     p_archive: archive,
-  }));
+  }), () => writeLedger((book, ctx) => ledger.archiveCustomer(book, id, archive, ctx)));
 }
 
 export function createInvoice(input: {
@@ -312,7 +318,15 @@ export function createInvoice(input: {
     p_description: input.description,
     p_notes: input.notes,
     p_items: input.items as unknown as Json,
-  }));
+  }), () => writeLedger((book, ctx) => ledger.createInvoice(book, {
+    customerId: input.customerId,
+    invoiceNumber: input.invoiceNumber,
+    purchaseDate: input.purchaseDate,
+    dueDate: input.dueDate,
+    description: input.description,
+    notes: input.notes,
+    items: input.items,
+  }, ctx) as { ledger: ledger.Ledger; result: DebtInvoice }));
 }
 
 export function updateInvoice(input: {
@@ -332,11 +346,19 @@ export function updateInvoice(input: {
     p_description: input.description,
     p_notes: input.notes,
     p_items: input.items as unknown as Json,
-  }));
+  }), () => writeLedger((book, ctx) => ledger.updateInvoice(book, {
+    invoiceId: input.invoiceId,
+    invoiceNumber: input.invoiceNumber,
+    purchaseDate: input.purchaseDate,
+    dueDate: input.dueDate,
+    description: input.description,
+    notes: input.notes,
+    items: input.items,
+  }, ctx) as { ledger: ledger.Ledger; result: DebtInvoice }));
 }
 
 export function voidInvoice(id: string, reason: string) {
-  return call<DebtInvoice>(supabase.rpc('debt_void_invoice', { p_invoice_id: id, p_reason: reason }));
+  return call<DebtInvoice>(supabase.rpc('debt_void_invoice', { p_invoice_id: id, p_reason: reason }), () => writeLedger((book, ctx) => ledger.voidInvoice(book, id, reason, ctx) as { ledger: ledger.Ledger; result: DebtInvoice }));
 }
 
 export function recordPayment(input: {
@@ -356,9 +378,12 @@ export function recordPayment(input: {
     p_reference: input.reference,
     p_notes: input.notes,
     p_allocations: input.allocations as unknown as Json,
-  }));
+  }), () => writeLedger((book, ctx) => ledger.recordPayment(book, input, ctx) as unknown as { ledger: ledger.Ledger; result: DebtPayment }));
 }
 
 export function reversePayment(id: string, reason: string) {
-  return call<{ id: string }>(supabase.rpc('debt_reverse_payment', { p_payment_id: id, p_reason: reason }));
+  return call<{ id: string }>(supabase.rpc('debt_reverse_payment', { p_payment_id: id, p_reason: reason }), () => writeLedger((book, ctx) => {
+    const next = ledger.reversePayment(book, id, reason, ctx);
+    return { ledger: next.ledger, result: { id: next.result.id } };
+  }));
 }
