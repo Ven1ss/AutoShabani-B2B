@@ -25,6 +25,8 @@ export function CustomerForm({
   const queryClient = useQueryClient();
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [matches, setMatches] = useState<DebtMatch[]>([]);
@@ -34,6 +36,8 @@ export function CustomerForm({
     if (!open) return;
     setFullName(customer?.full_name || '');
     setPhone(customer?.phone || '');
+    setCompanyName(customer?.company_name || '');
+    setAddress(customer?.address || '');
     setNotes(customer?.notes || '');
     setMatches([]);
     setPending(null);
@@ -45,8 +49,8 @@ export function CustomerForm({
       fullName,
       phone,
       notes,
-      companyName: customer?.company_name || '',
-      address: customer?.address || '',
+      companyName,
+      address,
       username: customer?.username || '',
       email: customer?.email || '',
       acknowledge,
@@ -73,7 +77,7 @@ export function CustomerForm({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{customer ? copy.editCustomer : copy.addCustomer}</DialogTitle>
           </DialogHeader>
@@ -91,6 +95,14 @@ export function CustomerForm({
             <div className="space-y-1">
               <Label htmlFor="debt-phone">{copy.phone}</Label>
               <Input id="debt-phone" value={phone} required onChange={(event) => setPhone(event.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="debt-business">{copy.company} ({copy.optional})</Label>
+              <Input id="debt-business" value={companyName} onChange={(event) => setCompanyName(event.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="debt-address">{copy.address} ({copy.optional})</Label>
+              <Input id="debt-address" value={address} onChange={(event) => setAddress(event.target.value)} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="debt-notes">{copy.notes} ({copy.optional})</Label>

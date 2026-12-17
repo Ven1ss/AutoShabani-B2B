@@ -64,6 +64,7 @@ export function DebtCustomerList({ copy }: { copy: DebtCopy }) {
           >
             <span>
               <span className="block font-medium">{row.full_name}</span>
+              {row.company_name ? <span className="block text-sm text-muted-foreground">{row.company_name}</span> : null}
               <span className="block text-sm text-muted-foreground">{row.phone}</span>
             </span>
             <span className={row.outstanding > 0 ? 'shrink-0 font-semibold text-destructive' : 'shrink-0 text-muted-foreground'}>
