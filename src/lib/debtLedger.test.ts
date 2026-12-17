@@ -7,6 +7,7 @@ import {
   createInvoice,
   customerDetail,
   dashboard,
+  bestStoredLedger,
   emptyLedger,
   recordPayment,
   reversePayment,
@@ -211,4 +212,25 @@ test('keeps a long purchase note and an optional invoice number', () => {
     items: [{ description: 'Pa numer', quantity: 1, unit_price: 5 }],
   }, clock);
   assert.match(blank.result.invoice_number, /^INV-2026-/);
+});
+
+test('a blank or broken copy does not hide customers saved earlier', () => {
+  const good = JSON.stringify({
+    customerSeq: 1,
+    invoiceSeq: 0,
+    customers: [{ id: 'c', full_name: 'Ana Berisha' }],
+    invoices: [],
+  });
+  const blank = JSON.stringify({ customerSeq: 1, invoiceSeq: 0, customers: [], invoices: [] });
+  const chosen = bestStoredLedger([
+    { revision: 3, text: '{not json' },
+    { revision: 2, text: blank },
+    { revision: 1, text: good },
+  ]);
+  assert.equal(chosen?.customers[0].full_name, 'Ana Berisha');
+  const latest = bestStoredLedger([
+    { revision: 4, text: good },
+    { revision: 1, text: blank },
+  ]);
+  assert.equal(latest?.customers.length, 1);
 });

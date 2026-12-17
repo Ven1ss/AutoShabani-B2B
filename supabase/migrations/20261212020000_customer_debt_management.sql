@@ -1449,6 +1449,159 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.debt_import_ledger(p_ledger jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  admin_id uuid := public.debt_require_admin();
+  customer jsonb;
+  invoice jsonb;
+  item jsonb;
+  payment jsonb;
+  allocation jsonb;
+  entry jsonb;
+  imported integer := 0;
+  customer_seq bigint;
+  invoice_seq bigint;
+BEGIN
+  IF p_ledger IS NULL OR jsonb_typeof(p_ledger) <> 'object' THEN
+    RAISE EXCEPTION 'VALIDATION: The saved debt book could not be read';
+  END IF;
+
+  IF (SELECT count(*) FROM public.debt_customers) > 0 THEN
+    RETURN jsonb_build_object('imported', false, 'customers', 0);
+  END IF;
+
+  FOR customer IN SELECT value FROM jsonb_array_elements(COALESCE(p_ledger->'customers', '[]'::jsonb))
+  LOOP
+    INSERT INTO public.debt_customers (
+      id, customer_code, full_name, company_name, phone, address, username, email, notes,
+      created_by, created_at, updated_at, archived_at
+    ) VALUES (
+      (customer->>'id')::uuid,
+      customer->>'customer_code',
+      customer->>'full_name',
+      NULLIF(customer->>'company_name', ''),
+      customer->>'phone',
+      NULLIF(customer->>'address', ''),
+      NULLIF(customer->>'username', ''),
+      NULLIF(customer->>'email', ''),
+      NULLIF(customer->>'notes', ''),
+      NULLIF(customer->>'created_by', '')::uuid,
+      COALESCE(NULLIF(customer->>'created_at', '')::timestamptz, now()),
+      COALESCE(NULLIF(customer->>'updated_at', '')::timestamptz, now()),
+      NULLIF(customer->>'archived_at', '')::timestamptz
+    );
+    imported := imported + 1;
+  END LOOP;
+
+  FOR invoice IN SELECT value FROM jsonb_array_elements(COALESCE(p_ledger->'invoices', '[]'::jsonb))
+  LOOP
+    INSERT INTO public.debt_invoices (
+      id, customer_id, invoice_number, purchase_date, due_date, description, total_amount, notes,
+      created_by, created_at, updated_at, voided_at, void_reason
+    ) VALUES (
+      (invoice->>'id')::uuid,
+      (invoice->>'customer_id')::uuid,
+      invoice->>'invoice_number',
+      (invoice->>'purchase_date')::date,
+      NULLIF(invoice->>'due_date', '')::date,
+      COALESCE(invoice->>'description', ''),
+      (invoice->>'total_amount')::numeric,
+      NULLIF(invoice->>'notes', ''),
+      NULLIF(invoice->>'created_by', '')::uuid,
+      COALESCE(NULLIF(invoice->>'created_at', '')::timestamptz, now()),
+      COALESCE(NULLIF(invoice->>'updated_at', '')::timestamptz, now()),
+      NULLIF(invoice->>'voided_at', '')::timestamptz,
+      NULLIF(invoice->>'void_reason', '')
+    );
+  END LOOP;
+
+  FOR item IN SELECT value FROM jsonb_array_elements(COALESCE(p_ledger->'items', '[]'::jsonb))
+  LOOP
+    INSERT INTO public.debt_invoice_items (
+      id, invoice_id, description, sku, quantity, unit_price, total_price
+    ) VALUES (
+      COALESCE(NULLIF(item->>'id', '')::uuid, gen_random_uuid()),
+      (item->>'invoice_id')::uuid,
+      COALESCE(item->>'description', ''),
+      NULLIF(item->>'sku', ''),
+      (item->>'quantity')::numeric,
+      (item->>'unit_price')::numeric,
+      (item->>'total_price')::numeric
+    );
+  END LOOP;
+
+  FOR payment IN SELECT value FROM jsonb_array_elements(COALESCE(p_ledger->'payments', '[]'::jsonb))
+  LOOP
+    INSERT INTO public.debt_payments (
+      id, customer_id, payment_date, amount, payment_method, reference_number, notes,
+      created_by, created_at, reversed_at, reversed_by, reversal_reason
+    ) VALUES (
+      (payment->>'id')::uuid,
+      (payment->>'customer_id')::uuid,
+      (payment->>'payment_date')::date,
+      (payment->>'amount')::numeric,
+      CASE
+        WHEN payment->>'payment_method' IN ('cash', 'bank_transfer', 'other') THEN payment->>'payment_method'
+        ELSE 'other'
+      END,
+      NULLIF(payment->>'reference_number', ''),
+      NULLIF(payment->>'notes', ''),
+      NULLIF(payment->>'created_by', '')::uuid,
+      COALESCE(NULLIF(payment->>'created_at', '')::timestamptz, now()),
+      NULLIF(payment->>'reversed_at', '')::timestamptz,
+      NULLIF(payment->>'reversed_by', '')::uuid,
+      NULLIF(payment->>'reversal_reason', '')
+    );
+  END LOOP;
+
+  FOR allocation IN SELECT value FROM jsonb_array_elements(COALESCE(p_ledger->'allocations', '[]'::jsonb))
+  LOOP
+    INSERT INTO public.debt_payment_allocations (
+      id, payment_id, invoice_id, allocated_amount, created_at
+    ) VALUES (
+      COALESCE(NULLIF(allocation->>'id', '')::uuid, gen_random_uuid()),
+      (allocation->>'payment_id')::uuid,
+      (allocation->>'invoice_id')::uuid,
+      (allocation->>'allocated_amount')::numeric,
+      COALESCE(NULLIF(allocation->>'created_at', '')::timestamptz, now())
+    );
+  END LOOP;
+
+  FOR entry IN SELECT value FROM jsonb_array_elements(COALESCE(p_ledger->'audit', '[]'::jsonb))
+  LOOP
+    INSERT INTO public.debt_audit_logs (admin_user_id, action, entity_type, entity_id, details, created_at)
+    VALUES (
+      COALESCE(NULLIF(entry->>'admin_user_id', '')::uuid, admin_id),
+      COALESCE(NULLIF(entry->>'action', ''), 'imported'),
+      COALESCE(NULLIF(entry->>'entity_type', ''), 'ledger'),
+      NULLIF(entry->>'entity_id', '')::uuid,
+      COALESCE(entry->'details', '{}'::jsonb),
+      COALESCE(NULLIF(entry->>'created_at', '')::timestamptz, now())
+    );
+  END LOOP;
+
+  SELECT GREATEST(
+    COALESCE((p_ledger->>'customerSeq')::bigint, 1),
+    COALESCE((SELECT MAX((regexp_match(customer_code, '^C-([0-9]+)$'))[1]::bigint) FROM public.debt_customers), 1)
+  ) INTO customer_seq;
+  PERFORM setval('public.debt_customer_code_seq', GREATEST(customer_seq, 1));
+
+  SELECT GREATEST(
+    COALESCE((p_ledger->>'invoiceSeq')::bigint, 1),
+    COALESCE((SELECT MAX((regexp_match(invoice_number, '^INV-[0-9]{4}-([0-9]+)$'))[1]::bigint) FROM public.debt_invoices), 1)
+  ) INTO invoice_seq;
+  PERFORM setval('public.debt_invoice_seq', GREATEST(invoice_seq, 1));
+
+  PERFORM public.debt_audit(admin_id, 'ledger_imported', 'ledger', NULL, jsonb_build_object('customers', imported));
+  RETURN jsonb_build_object('imported', true, 'customers', imported);
+END;
+$$;
+
 REVOKE ALL ON TABLE public.debt_customers FROM PUBLIC;
 REVOKE ALL ON TABLE public.debt_invoices FROM PUBLIC;
 REVOKE ALL ON TABLE public.debt_invoice_items FROM PUBLIC;
@@ -1463,6 +1616,7 @@ DECLARE
   fn regprocedure;
   public_api text[] := ARRAY[
     'debt_find_matches(text,text,text,text,uuid)',
+    'debt_import_ledger(jsonb)',
     'debt_save_customer(uuid,text,text,text,text,text,text,text,boolean)',
     'debt_archive_customer(uuid,boolean)',
     'debt_create_invoice(uuid,text,date,date,text,text,jsonb)',

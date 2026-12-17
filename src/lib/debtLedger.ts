@@ -922,11 +922,11 @@ export function auditLog(ledger: Ledger, limit: number, offset: number) {
   return { total: rows.length, rows: rows.slice(off, off + lim) };
 }
 
-export function parseLedger(raw: string | null | undefined): Ledger {
-  if (!raw) return emptyLedger();
+export function ledgerFromStoredText(raw: string | null | undefined): Ledger | null {
+  if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<Ledger>;
-    if (!parsed || !Array.isArray(parsed.customers) || !Array.isArray(parsed.invoices)) return emptyLedger();
+    if (!parsed || !Array.isArray(parsed.customers) || !Array.isArray(parsed.invoices)) return null;
     return {
       customerSeq: Number(parsed.customerSeq) || 0,
       invoiceSeq: Number(parsed.invoiceSeq) || 0,
@@ -938,6 +938,22 @@ export function parseLedger(raw: string | null | undefined): Ledger {
       audit: Array.isArray(parsed.audit) ? parsed.audit : [],
     };
   } catch {
-    return emptyLedger();
+    return null;
   }
+}
+
+export function parseLedger(raw: string | null | undefined): Ledger {
+  return ledgerFromStoredText(raw) ?? emptyLedger();
+}
+
+// The newest readable copy wins. A blank book does not hide an older copy that still has customers.
+export function bestStoredLedger(copies: { revision: number; text: string }[]): Ledger | null {
+  const parsed = copies
+    .map((copy) => ({ revision: copy.revision, ledger: ledgerFromStoredText(copy.text) }))
+    .filter((copy): copy is { revision: number; ledger: Ledger } => copy.ledger !== null)
+    .sort((a, b) => b.revision - a.revision);
+  if (parsed.length === 0) return null;
+  if (parsed[0].ledger.customers.length > 0) return parsed[0].ledger;
+  const earlier = parsed.find((copy) => copy.ledger.customers.length > 0);
+  return earlier ? earlier.ledger : parsed[0].ledger;
 }

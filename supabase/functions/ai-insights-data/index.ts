@@ -66,7 +66,7 @@ serve(async (req) => {
       supabaseClient.from('ai_product_margins').select('*').limit(15),
       supabaseClient.from('ai_inactive_customers').select('*'),
       supabaseClient.from('ai_slow_moving_stock').select('*').limit(15),
-      supabaseClient.from('ai_query_logs').select('*').neq('query_type', 'debt_ledger').order('created_at', { ascending: false }).limit(10)
+      supabaseClient.from('ai_query_logs').select('*').not('query_type', 'like', 'debt_ledger%').order('created_at', { ascending: false }).limit(10)
     ]);
 
     // Calculate summary stats
