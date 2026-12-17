@@ -67,11 +67,8 @@ export function DebtCustomerList({ copy }: { copy: DebtCopy }) {
               {row.company_name ? <span className="block text-sm text-muted-foreground">{row.company_name}</span> : null}
               <span className="block text-sm text-muted-foreground">{row.phone}</span>
             </span>
-            <span className="shrink-0 text-right">
-              <span className={row.outstanding > 0 ? 'block font-semibold text-destructive' : row.outstanding < 0 ? 'block font-semibold text-green-700' : 'block text-muted-foreground'}>
-                {formatEur(row.outstanding)}
-              </span>
-              {row.outstanding < 0 ? <span className="block text-xs text-muted-foreground">{copy.advance}</span> : null}
+            <span className={row.outstanding > 0 ? 'shrink-0 font-semibold text-destructive' : 'shrink-0 text-muted-foreground'}>
+              {formatEur(row.outstanding)}
             </span>
           </Link>
         ))}

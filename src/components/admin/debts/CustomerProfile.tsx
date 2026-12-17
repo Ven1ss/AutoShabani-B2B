@@ -99,8 +99,8 @@ export function CustomerProfile({ copy, customerId }: { copy: DebtCopy; customer
 
       <Card className="shadow-card">
         <CardContent className="pt-6">
-          <p className="text-sm text-muted-foreground">{data.summary.outstanding < 0 ? copy.advance : copy.stillOwes}</p>
-          <p className={`mt-1 text-3xl font-semibold ${data.summary.outstanding > 0 ? 'text-destructive' : data.summary.outstanding < 0 ? 'text-green-700' : ''}`}>
+          <p className="text-sm text-muted-foreground">{copy.stillOwes}</p>
+          <p className={`mt-1 text-3xl font-semibold ${data.summary.outstanding > 0 ? 'text-destructive' : ''}`}>
             {formatEur(data.summary.outstanding)}
           </p>
           <p className="mt-2 text-sm text-muted-foreground">
