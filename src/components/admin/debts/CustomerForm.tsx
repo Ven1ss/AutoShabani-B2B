@@ -10,16 +10,6 @@ import { useToast } from '@/hooks/use-toast';
 import { debtErrorText, duplicateMatches, isDuplicateCustomer, saveCustomer, type CustomerInput, type DebtCustomer, type DebtMatch } from '@/lib/debt';
 import type { DebtCopy } from '@/lib/debtCopy';
 
-const empty = {
-  fullName: '',
-  companyName: '',
-  phone: '',
-  address: '',
-  username: '',
-  email: '',
-  notes: '',
-};
-
 export function CustomerForm({
   copy,
   open,
@@ -33,22 +23,18 @@ export function CustomerForm({
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [form, setForm] = useState(empty);
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [matches, setMatches] = useState<DebtMatch[]>([]);
   const [pending, setPending] = useState<CustomerInput | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setForm(customer ? {
-      fullName: customer.full_name,
-      companyName: customer.company_name || '',
-      phone: customer.phone,
-      address: customer.address || '',
-      username: customer.username || '',
-      email: customer.email || '',
-      notes: customer.notes || '',
-    } : empty);
+    setFullName(customer?.full_name || '');
+    setPhone(customer?.phone || '');
+    setNotes(customer?.notes || '');
     setMatches([]);
     setPending(null);
   }, [open, customer]);
@@ -56,7 +42,13 @@ export function CustomerForm({
   const submit = async (acknowledge: boolean) => {
     const input: CustomerInput = {
       id: customer?.id ?? null,
-      ...form,
+      fullName,
+      phone,
+      notes,
+      companyName: customer?.company_name || '',
+      address: customer?.address || '',
+      username: customer?.username || '',
+      email: customer?.email || '',
       acknowledge,
     };
     setSaving(true);
@@ -81,7 +73,7 @@ export function CustomerForm({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{customer ? copy.editCustomer : copy.addCustomer}</DialogTitle>
           </DialogHeader>
@@ -92,15 +84,17 @@ export function CustomerForm({
               void submit(false);
             }}
           >
-            <Field label={copy.fullName} value={form.fullName} onChange={(fullName) => setForm({ ...form, fullName })} required />
-            <Field label={`${copy.company} (${copy.optional})`} value={form.companyName} onChange={(companyName) => setForm({ ...form, companyName })} />
-            <Field label={copy.phone} value={form.phone} onChange={(phone) => setForm({ ...form, phone })} required />
-            <Field label={`${copy.address} (${copy.optional})`} value={form.address} onChange={(address) => setForm({ ...form, address })} />
-            <Field label={`${copy.username} (${copy.optional})`} value={form.username} onChange={(username) => setForm({ ...form, username })} />
-            <Field label={`${copy.email} (${copy.optional})`} value={form.email} onChange={(email) => setForm({ ...form, email })} type="email" />
             <div className="space-y-1">
-              <Label>{copy.notes}</Label>
-              <Textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
+              <Label htmlFor="debt-name">{copy.fullName}</Label>
+              <Input id="debt-name" value={fullName} required onChange={(event) => setFullName(event.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="debt-phone">{copy.phone}</Label>
+              <Input id="debt-phone" value={phone} required onChange={(event) => setPhone(event.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="debt-notes">{copy.notes} ({copy.optional})</Label>
+              <Textarea id="debt-notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{copy.cancel}</Button>
@@ -113,46 +107,16 @@ export function CustomerForm({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{copy.duplicateTitle}</AlertDialogTitle>
-            <AlertDialogDescription>{copy.duplicateBody}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {matches.map((match) => match.full_name).join(', ')}. {copy.duplicateBody}
+            </AlertDialogDescription>
           </AlertDialogHeader>
-          <ul className="space-y-1 text-sm">
-            {matches.map((match) => (
-              <li key={match.id}>{match.customer_code} · {match.full_name} · {match.phone}</li>
-            ))}
-          </ul>
           <AlertDialogFooter>
             <AlertDialogCancel>{copy.cancel}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (pending) void submit(true);
-              }}
-            >
-              {copy.saveAnyway}
-            </AlertDialogAction>
+            <AlertDialogAction onClick={() => { if (pending) void submit(true); }}>{copy.saveAnyway}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  required = false,
-  type = 'text',
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  required?: boolean;
-  type?: string;
-}) {
-  return (
-    <div className="space-y-1">
-      <Label>{label}</Label>
-      <Input type={type} value={value} required={required} onChange={(event) => onChange(event.target.value)} />
-    </div>
   );
 }
