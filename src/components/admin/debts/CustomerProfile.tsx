@@ -23,6 +23,7 @@ import {
   voidInvoice,
   type DebtInvoice,
   type DebtMethod,
+  type DebtPayment,
 } from '@/lib/debt';
 
 export function CustomerProfile({ copy, customerId }: { copy: DebtCopy; customerId: string }) {
@@ -185,6 +186,7 @@ export function CustomerProfile({ copy, customerId }: { copy: DebtCopy; customer
         copy={copy}
         open={paymentOpen}
         invoices={data.invoices}
+        payments={data.payments}
         outstanding={Number(data.summary.outstanding)}
         busy={busy}
         onOpenChange={setPaymentOpen}
@@ -302,6 +304,7 @@ function PaymentDialog({
   copy,
   open,
   invoices,
+  payments,
   outstanding,
   busy,
   onOpenChange,
@@ -310,6 +313,7 @@ function PaymentDialog({
   copy: DebtCopy;
   open: boolean;
   invoices: DebtInvoice[];
+  payments: DebtPayment[];
   outstanding: number;
   busy: boolean;
   onOpenChange: (open: boolean) => void;
@@ -327,6 +331,7 @@ function PaymentDialog({
   const [method, setMethod] = useState<DebtMethod>('cash');
   const [selected, setSelected] = useState<string[]>([]);
   const [warning, setWarning] = useState('');
+  const [info, setInfo] = useState<DebtInvoice | null>(null);
   const ready = useRef(false);
   const payable = invoices
     .filter((invoice) => !invoice.voided_at && roundMoney(Number(invoice.remaining)) > 0)
@@ -352,9 +357,11 @@ function PaymentDialog({
     setMethod('cash');
     setSelected([]);
     setWarning('');
+    setInfo(null);
   }, [open]);
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader><DialogTitle>{copy.recordPayment}</DialogTitle></DialogHeader>
@@ -416,21 +423,30 @@ function PaymentDialog({
                   const on = selected.includes(invoice.id);
                   const title = invoice.items[0]?.description || invoice.description;
                   return (
-                    <label key={invoice.id} className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 ${on ? 'border-primary bg-accent' : ''}`}>
-                      <input
-                        type="checkbox"
-                        className="mt-0.5 h-4 w-4 accent-primary"
-                        checked={on}
-                        onChange={() => applySelection(on ? selected.filter((id) => id !== invoice.id) : [...selected, invoice.id])}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block whitespace-pre-wrap break-words text-sm font-medium">{title}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {invoice.purchase_date}{invoice.invoice_number ? ` · ${invoice.invoice_number}` : ''}
+                    <div key={invoice.id} className={`flex items-start gap-3 rounded-md border px-3 py-2 ${on ? 'border-primary bg-accent' : ''}`}>
+                      <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 h-4 w-4 accent-primary"
+                          checked={on}
+                          onChange={() => applySelection(on ? selected.filter((id) => id !== invoice.id) : [...selected, invoice.id])}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block whitespace-pre-wrap break-words text-sm font-medium">{title}</span>
+                          <span className="block text-xs text-muted-foreground">
+                            {invoice.purchase_date}{invoice.invoice_number ? ` · ${invoice.invoice_number}` : ''}
+                          </span>
                         </span>
-                      </span>
-                      <span className="shrink-0 text-sm font-medium">{formatEur(invoice.remaining)}</span>
-                    </label>
+                        <span className="shrink-0 text-sm font-medium">{formatEur(invoice.remaining)}</span>
+                      </label>
+                      <button
+                        type="button"
+                        className="shrink-0 text-xs text-primary underline-offset-2 hover:underline"
+                        onClick={() => setInfo(invoice)}
+                      >
+                        {copy.details}
+                      </button>
+                    </div>
                   );
                 })}
               </div>
@@ -458,5 +474,39 @@ function PaymentDialog({
         </form>
       </DialogContent>
     </Dialog>
+    <Dialog open={info !== null} onOpenChange={(next) => { if (!next) setInfo(null); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+        {info ? <InvoiceDetails copy={copy} invoice={info} payments={payments} /> : null}
+      </DialogContent>
+    </Dialog>
+    </>
+  );
+}
+
+function InvoiceDetails({ copy, invoice, payments }: { copy: DebtCopy; invoice: DebtInvoice; payments: DebtPayment[] }) {
+  const title = invoice.items[0]?.description || invoice.description;
+  const applied = payments
+    .filter((payment) => !payment.reversed_at)
+    .flatMap((payment) => (payment.allocations ?? [])
+      .filter((allocation) => allocation.invoice_id === invoice.id)
+      .map((allocation) => ({ id: `${payment.id}-${allocation.invoice_id}`, date: payment.payment_date, method: payment.payment_method, amount: Number(allocation.allocated_amount) })));
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{invoice.invoice_number || copy.details}</DialogTitle>
+      </DialogHeader>
+      <div className="space-y-3 text-sm">
+        <p className="whitespace-pre-wrap break-words">{title}</p>
+        <p className="text-muted-foreground">{copy.date}: {invoice.purchase_date}</p>
+        <p>{copy.total}: {formatEur(invoice.total_amount)}</p>
+        <p>{copy.paid}: {formatEur(invoice.amount_paid)}</p>
+        <p>{copy.remaining}: {formatEur(invoice.remaining)}</p>
+        {applied.map((payment) => (
+          <p key={payment.id} className="text-muted-foreground">
+            {payment.date} · {methodLabel(copy, payment.method)} · {formatEur(payment.amount)}
+          </p>
+        ))}
+      </div>
+    </>
   );
 }
