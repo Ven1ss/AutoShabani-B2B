@@ -1,15 +1,20 @@
 import { supabase } from '@/integrations/supabase/client';
 import {
   DebtRuleError,
+  bestStoredLedger,
   businessToday,
   emptyLedger,
-  parseLedger,
+  ledgerFromStoredText,
   type Ledger,
   type LedgerClock,
 } from '@/lib/debtLedger';
 
 const PREFIX = 'autoshabani-debt-ledger:';
+const BACKUP_PREFIX = 'autoshabani-debt-ledger-backup:';
 const QUERY_TYPE = 'debt_ledger';
+const BACKUP_TYPE = 'debt_ledger_backup';
+const UNREADABLE = 'VALIDATION: The saved debt book could not be read. Nothing was changed.';
+const WIPE = 'VALIDATION: The save would erase every customer. Nothing was changed.';
 
 type StoreError = { code?: string; message?: string; details?: string | null };
 
@@ -18,9 +23,15 @@ export function missingDebtFunction(error: StoreError | null): boolean {
   return error.code === 'PGRST202' || /could not find the function|schema cache/i.test(error.message || '');
 }
 
-function revisionOf(queryText: string): number {
-  const value = Number(queryText.slice(PREFIX.length));
+function revisionOf(queryText: string, prefix: string): number {
+  const value = Number(queryText.slice(prefix.length));
   return Number.isFinite(value) ? value : 0;
+}
+
+async function adminId(): Promise<string> {
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) throw new DebtRuleError('NOT_AUTHORIZED');
+  return data.user.id;
 }
 
 async function clock(): Promise<LedgerClock> {
@@ -56,20 +67,61 @@ async function loadRows(): Promise<StoreRow[]> {
 
 function newest(rows: StoreRow[]): StoreRow | null {
   return rows.reduce<StoreRow | null>((best, row) => {
-    if (!best || revisionOf(row.query_text) > revisionOf(best.query_text)) return row;
+    if (!best || revisionOf(row.query_text, PREFIX) > revisionOf(best.query_text, PREFIX)) return row;
     return best;
   }, null);
 }
 
+function asCopies(rows: StoreRow[], prefix: string) {
+  return rows.map((row) => ({ revision: revisionOf(row.query_text, prefix), text: row.response_text }));
+}
+
+async function loadBackups(): Promise<StoreRow[]> {
+  const { data, error } = await supabase
+    .from('ai_query_logs')
+    .select('id, query_text, response_text')
+    .eq('query_type', BACKUP_TYPE);
+  if (error) {
+    if (error.code === '42501') throw new DebtRuleError('NOT_AUTHORIZED');
+    throw error;
+  }
+  return (data ?? []) as StoreRow[];
+}
+
+async function savedBook(): Promise<{ ledger: Ledger; live: StoreRow | null }> {
+  const rows = await loadRows();
+  const live = newest(rows);
+  const fromLive = bestStoredLedger(asCopies(rows, PREFIX));
+  if (fromLive && fromLive.customers.length > 0) return { ledger: fromLive, live };
+  const backups = await loadBackups();
+  const recovered = bestStoredLedger([...asCopies(rows, PREFIX), ...asCopies(backups, BACKUP_PREFIX)]);
+  if (recovered) return { ledger: recovered, live };
+  const unreadable = [...rows, ...backups].some((row) => row.response_text && !ledgerFromStoredText(row.response_text));
+  if (unreadable) throw new DebtRuleError(UNREADABLE);
+  return { ledger: emptyLedger(), live };
+}
+
+async function keepCopy(row: StoreRow) {
+  const { error } = await supabase.from('ai_query_logs').insert({
+    user_id: await adminId(),
+    query_text: `${BACKUP_PREFIX}${revisionOf(row.query_text, PREFIX)}`,
+    query_type: BACKUP_TYPE,
+    response_text: row.response_text,
+    created_at: '2000-01-01T00:00:00.000Z',
+  });
+  if (error) {
+    if (error.code === '42501') throw new DebtRuleError('NOT_AUTHORIZED');
+    throw error;
+  }
+}
+
 async function persist(row: StoreRow | null, ledger: Ledger) {
-  const revision = row ? revisionOf(row.query_text) + 1 : 1;
+  const revision = row ? revisionOf(row.query_text, PREFIX) + 1 : 1;
   const queryText = `${PREFIX}${revision}`;
   const responseText = JSON.stringify(ledger);
   if (!row) {
-    const { data, error: userError } = await supabase.auth.getUser();
-    if (userError || !data.user) throw new DebtRuleError('NOT_AUTHORIZED');
     const { error } = await supabase.from('ai_query_logs').insert({
-      user_id: data.user.id,
+      user_id: await adminId(),
       query_text: queryText,
       query_type: QUERY_TYPE,
       response_text: responseText,
@@ -82,6 +134,7 @@ async function persist(row: StoreRow | null, ledger: Ledger) {
     return;
   }
 
+  await keepCopy(row);
   const { data, error } = await supabase
     .from('ai_query_logs')
     .update({ query_text: queryText, response_text: responseText })
@@ -96,9 +149,7 @@ async function persist(row: StoreRow | null, ledger: Ledger) {
 }
 
 export async function readLedger<T>(fn: (ledger: Ledger, today: string) => T): Promise<T> {
-  const rows = await loadRows();
-  const row = newest(rows);
-  const ledger = row ? parseLedger(row.response_text) : emptyLedger();
+  const { ledger } = await savedBook();
   return fn(ledger, businessToday());
 }
 
@@ -106,16 +157,11 @@ export async function writeLedger<T>(fn: (ledger: Ledger, clockValue: LedgerCloc
   let last: unknown = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      const rows = await loadRows();
-      const row = newest(rows);
-      const ledger = row ? parseLedger(row.response_text) : emptyLedger();
+      const { ledger: book, live } = await savedBook();
       const ctx = await clock();
-      const next = fn(ledger, ctx);
-      await persist(row, next.ledger);
-      const extras = rows.filter((item) => row && item.id !== row.id);
-      if (extras.length > 0) {
-        await supabase.from('ai_query_logs').delete().in('id', extras.map((item) => item.id));
-      }
+      const next = fn(book, ctx);
+      if (book.customers.length > 0 && next.ledger.customers.length === 0) throw new DebtRuleError(WIPE);
+      await persist(live, next.ledger);
       return next.result;
     } catch (error) {
       last = error;

@@ -675,6 +675,10 @@ export type Database = {
         }
         Returns: Json
       }
+      debt_import_ledger: {
+        Args: { p_ledger: Json }
+        Returns: Json
+      }
       debt_save_customer: {
         Args: {
           p_id: string | null
