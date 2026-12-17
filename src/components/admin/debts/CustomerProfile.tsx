@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -325,19 +325,38 @@ function PaymentDialog({
   const [date, setDate] = useState(isoDate(new Date()));
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<DebtMethod>('cash');
+  const [selected, setSelected] = useState<string[]>([]);
   const [warning, setWarning] = useState('');
+  const ready = useRef(false);
+  const payable = invoices
+    .filter((invoice) => !invoice.voided_at && roundMoney(Number(invoice.remaining)) > 0)
+    .sort((a, b) => b.purchase_date.localeCompare(a.purchase_date) || b.invoice_number.localeCompare(a.invoice_number));
+  const allSelected = payable.length > 0 && selected.length === payable.length;
+
+  const applySelection = (ids: string[]) => {
+    setSelected(ids);
+    const sum = roundMoney(payable.filter((invoice) => ids.includes(invoice.id)).reduce((total, invoice) => total + Number(invoice.remaining), 0));
+    setAmount(sum > 0 ? sum.toFixed(2) : '');
+    setWarning('');
+  };
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      ready.current = false;
+      return;
+    }
+    if (ready.current) return;
+    ready.current = true;
     setDate(isoDate(new Date()));
     setAmount('');
     setMethod('cash');
+    setSelected([]);
     setWarning('');
   }, [open]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader><DialogTitle>{copy.recordPayment}</DialogTitle></DialogHeader>
         <form
           className="space-y-3"
@@ -345,9 +364,20 @@ function PaymentDialog({
             event.preventDefault();
             const payment = roundMoney(Number(amount) || 0);
             if (!(payment > 0)) return;
-            const ordered = [...invoices].sort((a, b) => a.purchase_date.localeCompare(b.purchase_date) || a.invoice_number.localeCompare(b.invoice_number));
-            const open = ordered.filter((invoice) => roundMoney(Number(invoice.remaining)) > 0);
-            const targets = open.length > 0 ? open : ordered.slice(-1);
+            let targets: DebtInvoice[];
+            if (payable.length > 0) {
+              const chosen = payable.filter((invoice) => selected.includes(invoice.id));
+              if (chosen.length === 0) {
+                setWarning(copy.choosePurchase);
+                return;
+              }
+              targets = [...chosen].sort((a, b) => a.purchase_date.localeCompare(b.purchase_date) || a.invoice_number.localeCompare(b.invoice_number));
+            } else {
+              targets = [...invoices]
+                .filter((invoice) => !invoice.voided_at)
+                .sort((a, b) => a.purchase_date.localeCompare(b.purchase_date) || a.invoice_number.localeCompare(b.invoice_number))
+                .slice(-1);
+            }
             if (targets.length === 0) {
               setWarning(copy.noInvoices);
               return;
@@ -370,6 +400,42 @@ function PaymentDialog({
           }}
         >
           <p className="text-sm text-muted-foreground">{copy.stillOwes}: {formatEur(outstanding)}</p>
+          {payable.length > 0 ? (
+            <div className="space-y-2">
+              <label className="flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-primary"
+                  checked={allSelected}
+                  onChange={() => applySelection(allSelected ? [] : payable.map((invoice) => invoice.id))}
+                />
+                <span className="text-sm font-medium">{copy.selectAll}</span>
+              </label>
+              <div className="max-h-52 space-y-1 overflow-y-auto">
+                {payable.map((invoice) => {
+                  const on = selected.includes(invoice.id);
+                  const title = invoice.items[0]?.description || invoice.description;
+                  return (
+                    <label key={invoice.id} className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 ${on ? 'border-primary bg-accent' : ''}`}>
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 h-4 w-4 accent-primary"
+                        checked={on}
+                        onChange={() => applySelection(on ? selected.filter((id) => id !== invoice.id) : [...selected, invoice.id])}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block whitespace-pre-wrap break-words text-sm font-medium">{title}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {invoice.purchase_date}{invoice.invoice_number ? ` · ${invoice.invoice_number}` : ''}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-sm font-medium">{formatEur(invoice.remaining)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label htmlFor="debt-payment-date">{copy.date}</Label>
