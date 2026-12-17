@@ -1323,9 +1323,6 @@ const Search = () => {
                         {!hidePrices && (
                           <div className="text-left sm:text-center">
                             <p className="text-lg sm:text-xl font-bold text-primary">€{product.price.toFixed(2)}</p>
-                            {isAdmin && product.purchase_price && (
-                              <p className="text-xs text-muted-foreground">Buy: €{product.purchase_price.toFixed(2)}</p>
-                            )}
                           </div>
                         )}
                         {hidePrices && isAdmin && (
@@ -1526,9 +1523,6 @@ const Search = () => {
                       {!hidePrices && (
                         <div className="mb-2">
                           <p className="text-lg font-bold text-primary">€{product.price.toFixed(2)}</p>
-                          {isAdmin && product.purchase_price && (
-                            <p className="text-xs text-muted-foreground">Buy: €{product.purchase_price.toFixed(2)}</p>
-                          )}
                         </div>
                       )}
                       {hidePrices && isAdmin && (
