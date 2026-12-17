@@ -156,11 +156,6 @@ export function ProductQuickView({
             {!hidePrices && (
               <div className="text-right">
                 <p className="text-2xl font-bold text-primary">€{product.price.toFixed(2)}</p>
-                {isAdmin && product.purchase_price && (
-                  <p className="text-xs text-muted-foreground">
-                    Buy: €{product.purchase_price.toFixed(2)}
-                  </p>
-                )}
               </div>
             )}
             {hidePrices && isAdmin && (
