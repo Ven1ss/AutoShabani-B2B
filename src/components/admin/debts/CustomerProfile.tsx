@@ -61,25 +61,24 @@ export function CustomerProfile({ copy, customerId }: { copy: DebtCopy; customer
 
   const data = detail.data;
   const customer = data.customer;
-  const history = [
-    ...data.invoices.map((invoice) => ({
-      id: `invoice-${invoice.id}`,
-      date: invoice.purchase_date,
-      kind: 'purchase' as const,
-      title: invoice.items[0]?.description || invoice.description,
-      invoiceNumber: invoice.invoice_number,
-      amount: Number(invoice.total_amount),
-      remove: invoice.amount_paid <= 0 ? invoice.id : null,
-    })),
-    ...data.payments.filter((payment) => !payment.reversed_at).map((payment) => ({
-      id: `payment-${payment.id}`,
-      date: payment.payment_date,
-      kind: 'payment' as const,
-      title: methodLabel(copy, payment.payment_method),
-      amount: Number(payment.amount),
-      undo: payment.id,
-    })),
-  ].sort((a, b) => b.date.localeCompare(a.date) || (a.kind === 'payment' ? -1 : 1));
+  const byDate = (left: { date: string }, right: { date: string }) => right.date.localeCompare(left.date);
+  const purchases = data.invoices.map((invoice) => ({
+    id: `invoice-${invoice.id}`,
+    date: invoice.purchase_date,
+    kind: 'purchase' as const,
+    title: invoice.items[0]?.description || invoice.description,
+    invoiceNumber: invoice.invoice_number,
+    amount: Number(invoice.total_amount),
+    remove: invoice.amount_paid <= 0 ? invoice.id : null,
+  })).sort(byDate);
+  const payments = data.payments.filter((payment) => !payment.reversed_at).map((payment) => ({
+    id: `payment-${payment.id}`,
+    date: payment.payment_date,
+    kind: 'payment' as const,
+    title: methodLabel(copy, payment.payment_method),
+    amount: Number(payment.amount),
+    undo: payment.id,
+  })).sort(byDate);
 
   return (
     <div className="space-y-4">
@@ -116,49 +115,59 @@ export function CustomerProfile({ copy, customerId }: { copy: DebtCopy; customer
 
       <div className="space-y-2">
         <h3 className="text-sm font-medium">{copy.history}</h3>
-        {history.length === 0 ? <p className="text-sm text-muted-foreground">{copy.noInvoices}</p> : null}
-        {history.map((entry) => (
-          <div key={entry.id} className="flex items-start justify-between gap-3 rounded-lg border bg-card px-4 py-3">
-            <div className="min-w-0">
-              <p className="whitespace-pre-wrap break-words font-medium">{entry.title}</p>
-              <p className="text-xs text-muted-foreground">
-                {entry.date} · {entry.kind === 'purchase' ? copy.historyPurchase : copy.historyPayment}
-                {entry.kind === 'purchase' && entry.invoiceNumber ? ` · ${entry.invoiceNumber}` : ''}
-              </p>
+        <div className="grid grid-cols-2 gap-3">
+          {([
+            { label: copy.historyPurchase, entries: purchases, empty: copy.noInvoices },
+            { label: copy.historyPayment, entries: payments, empty: copy.noPayments },
+          ] as const).map((column) => (
+            <div key={column.label} className="space-y-2">
+              <h4 className="text-sm text-muted-foreground">{column.label}</h4>
+              {column.entries.length === 0 ? <p className="text-sm text-muted-foreground">{column.empty}</p> : null}
+              {column.entries.map((entry) => (
+                <div key={entry.id} className="rounded-lg border bg-card px-3 py-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 whitespace-pre-wrap break-words font-medium">{entry.title}</p>
+                    <p className={entry.kind === 'payment' ? 'shrink-0 font-semibold text-green-700' : 'shrink-0 font-semibold'}>
+                      {entry.kind === 'payment' ? '−' : '+'}{formatEur(entry.amount)}
+                    </p>
+                  </div>
+                  <div className="mt-1 flex items-start justify-between gap-2">
+                    <p className="text-xs text-muted-foreground">
+                      {entry.date}
+                      {entry.kind === 'purchase' && entry.invoiceNumber ? ` · ${entry.invoiceNumber}` : ''}
+                    </p>
+                    {entry.kind === 'purchase' && entry.remove ? (
+                      <button
+                        type="button"
+                        className="shrink-0 text-xs text-muted-foreground underline-offset-2 hover:underline"
+                        onClick={() => setConfirm({
+                          body: copy.confirmRemove,
+                          title: copy.remove,
+                          run: () => voidInvoice(entry.remove, 'Removed'),
+                        })}
+                      >
+                        {copy.remove}
+                      </button>
+                    ) : null}
+                    {entry.kind === 'payment' ? (
+                      <button
+                        type="button"
+                        className="shrink-0 text-xs text-muted-foreground underline-offset-2 hover:underline"
+                        onClick={() => setConfirm({
+                          body: copy.confirmUndo,
+                          title: copy.undo,
+                          run: () => reversePayment(entry.undo, 'Undone'),
+                        })}
+                      >
+                        {copy.undo}
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
             </div>
-            <div className="text-right">
-              <p className={entry.kind === 'payment' ? 'font-semibold text-green-700' : 'font-semibold'}>
-                {entry.kind === 'payment' ? '−' : '+'}{formatEur(entry.amount)}
-              </p>
-              {entry.kind === 'purchase' && entry.remove ? (
-                <button
-                  type="button"
-                  className="text-xs text-muted-foreground underline-offset-2 hover:underline"
-                  onClick={() => setConfirm({
-                    body: copy.confirmRemove,
-                    title: copy.remove,
-                    run: () => voidInvoice(entry.remove as string, 'Removed'),
-                  })}
-                >
-                  {copy.remove}
-                </button>
-              ) : null}
-              {entry.kind === 'payment' ? (
-                <button
-                  type="button"
-                  className="text-xs text-muted-foreground underline-offset-2 hover:underline"
-                  onClick={() => setConfirm({
-                    body: copy.confirmUndo,
-                    title: copy.undo,
-                    run: () => reversePayment(entry.undo, 'Undone'),
-                  })}
-                >
-                  {copy.undo}
-                </button>
-              ) : null}
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       <CustomerForm copy={copy} open={editOpen} onOpenChange={setEditOpen} customer={customer} />
