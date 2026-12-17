@@ -527,8 +527,6 @@ export function recordPayment(
     const invoice = ledger.invoices.find((row) => row.id === allocation.invoice_id && row.voided_at === null);
     if (!invoice) throw new DebtRuleError('VALIDATION: One of the invoices was not found');
     if (invoice.customer_id !== input.customerId) throw new DebtRuleError('VALIDATION: Every invoice must belong to the selected customer');
-    const remaining = roundMoney(invoice.total_amount - paidOf(ledger, invoice.id));
-    if (roundMoney(Number(allocation.amount)) > remaining) throw new DebtRuleError('VALIDATION: Allocation exceeds the remaining balance of the invoice');
   }
 
   const payment: LedgerPayment = {

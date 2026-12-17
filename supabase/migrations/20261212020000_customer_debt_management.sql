@@ -271,23 +271,8 @@ CREATE OR REPLACE FUNCTION public.debt_assert_invoice_not_overpaid()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
-DECLARE
-  invoice_total numeric(14,2);
-  paid numeric(14,2);
 BEGIN
-  SELECT total_amount INTO invoice_total
-  FROM public.debt_invoices
-  WHERE id = NEW.invoice_id;
-
-  SELECT COALESCE(SUM(a.allocated_amount), 0) INTO paid
-  FROM public.debt_payment_allocations a
-  JOIN public.debt_payments p ON p.id = a.payment_id
-  WHERE a.invoice_id = NEW.invoice_id
-    AND p.reversed_at IS NULL;
-
-  IF paid > invoice_total THEN
-    RAISE EXCEPTION 'VALIDATION: Allocation exceeds the remaining balance of the invoice';
-  END IF;
+  -- A payment may be larger than the invoice. The extra is money in advance and the balance goes negative.
   RETURN NULL;
 END;
 $$;
@@ -766,7 +751,6 @@ DECLARE
   alloc_sum numeric(14,2) := 0;
   seen_ids uuid[] := ARRAY[]::uuid[];
   payment_id uuid;
-  remaining numeric(14,2);
   invoice_customer uuid;
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended(p_customer_id::text, 0));
@@ -816,21 +800,13 @@ BEGIN
 
   FOREACH invoice_id IN ARRAY seen_ids
   LOOP
-    SELECT customer_id, total_amount - public.debt_invoice_paid(id)
-    INTO invoice_customer, remaining
+    SELECT customer_id
+    INTO invoice_customer
     FROM public.debt_invoices
     WHERE id = invoice_id;
 
     IF invoice_customer <> p_customer_id THEN
       RAISE EXCEPTION 'VALIDATION: Every invoice must belong to the selected customer';
-    END IF;
-
-    SELECT round(COALESCE((item->>'amount')::numeric, 0), 2) INTO alloc_amount
-    FROM jsonb_array_elements(p_allocations) item
-    WHERE (item->>'invoice_id')::uuid = invoice_id;
-
-    IF alloc_amount > remaining THEN
-      RAISE EXCEPTION 'VALIDATION: Allocation exceeds the remaining balance of the invoice';
     END IF;
   END LOOP;
 

@@ -61,7 +61,6 @@ export function CustomerProfile({ copy, customerId }: { copy: DebtCopy; customer
 
   const data = detail.data;
   const customer = data.customer;
-  const openInvoices = data.invoices.filter((invoice) => invoice.remaining > 0);
   const history = [
     ...data.invoices.map((invoice) => ({
       id: `invoice-${invoice.id}`,
@@ -100,8 +99,8 @@ export function CustomerProfile({ copy, customerId }: { copy: DebtCopy; customer
 
       <Card className="shadow-card">
         <CardContent className="pt-6">
-          <p className="text-sm text-muted-foreground">{copy.stillOwes}</p>
-          <p className={`mt-1 text-3xl font-semibold ${data.summary.outstanding > 0 ? 'text-destructive' : ''}`}>
+          <p className="text-sm text-muted-foreground">{data.summary.outstanding < 0 ? copy.advance : copy.stillOwes}</p>
+          <p className={`mt-1 text-3xl font-semibold ${data.summary.outstanding > 0 ? 'text-destructive' : data.summary.outstanding < 0 ? 'text-green-700' : ''}`}>
             {formatEur(data.summary.outstanding)}
           </p>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -112,7 +111,7 @@ export function CustomerProfile({ copy, customerId }: { copy: DebtCopy; customer
 
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" onClick={() => setPurchaseOpen(true)}>{copy.addPurchase}</Button>
-        <Button type="button" variant="outline" onClick={() => setPaymentOpen(true)} disabled={data.summary.outstanding <= 0}>{copy.recordPayment}</Button>
+        <Button type="button" variant="outline" onClick={() => setPaymentOpen(true)} disabled={data.invoices.length === 0}>{copy.recordPayment}</Button>
       </div>
 
       <div className="space-y-2">
@@ -176,7 +175,7 @@ export function CustomerProfile({ copy, customerId }: { copy: DebtCopy; customer
       <PaymentDialog
         copy={copy}
         open={paymentOpen}
-        invoices={openInvoices}
+        invoices={data.invoices}
         outstanding={Number(data.summary.outstanding)}
         busy={busy}
         onOpenChange={setPaymentOpen}
@@ -337,21 +336,24 @@ function PaymentDialog({
             event.preventDefault();
             const payment = roundMoney(Number(amount) || 0);
             if (!(payment > 0)) return;
-            if (payment > roundMoney(outstanding)) {
-              setWarning(copy.tooMuch);
+            const ordered = [...invoices].sort((a, b) => a.purchase_date.localeCompare(b.purchase_date) || a.invoice_number.localeCompare(b.invoice_number));
+            const open = ordered.filter((invoice) => roundMoney(Number(invoice.remaining)) > 0);
+            const targets = open.length > 0 ? open : ordered.slice(-1);
+            if (targets.length === 0) {
+              setWarning(copy.noInvoices);
               return;
             }
             let left = payment;
             const allocations: { invoice_id: string; amount: number }[] = [];
-            const ordered = [...invoices].sort((a, b) => a.purchase_date.localeCompare(b.purchase_date));
-            for (const invoice of ordered) {
-              if (left <= 0) break;
-              const take = Math.min(left, roundMoney(Number(invoice.remaining)));
+            targets.forEach((invoice, index) => {
+              const last = index === targets.length - 1;
+              const cap = Math.max(roundMoney(Number(invoice.remaining)), 0);
+              const take = last ? left : Math.min(left, cap);
               if (take > 0) allocations.push({ invoice_id: invoice.id, amount: take });
               left = roundMoney(left - take);
-            }
-            if (left > 0 || allocations.length === 0) {
-              setWarning(copy.tooMuch);
+            });
+            if (allocations.length === 0) {
+              setWarning(copy.noInvoices);
               return;
             }
             setWarning('');

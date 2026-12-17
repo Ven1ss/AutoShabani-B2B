@@ -59,7 +59,7 @@ test('warns on a duplicate name until the admin confirms it', () => {
   assert.equal(second.ledger.customers.length, 2);
 });
 
-test('pays an invoice down to zero and rejects an over-allocation', () => {
+test('pays an invoice down to zero and keeps one extra euro as advance', () => {
   const customer = saveCustomer(emptyLedger(), { fullName: 'Ana Berisha', phone: '044111222' }, clock);
   const invoice = createInvoice(customer.ledger, {
     customerId: customer.result.id,
@@ -85,16 +85,37 @@ test('pays an invoice down to zero and rejects an over-allocation', () => {
   assert.equal(detail.summary.outstanding, 0);
   assert.equal(detail.summary.total_paid, 500);
   assert.equal(detail.invoices[0].status, 'paid');
-  assert.throws(
-    () => recordPayment(book, {
-      customerId: customer.result.id,
-      paymentDate: '2026-12-12',
-      amount: 1,
-      method: 'cash',
-      allocations: [{ invoice_id: invoice.result.id, amount: 1 }],
-    }, clock),
-    (error: unknown) => error instanceof DebtRuleError && error.message.includes('remaining balance'),
-  );
+  const advance = recordPayment(book, {
+    customerId: customer.result.id,
+    paymentDate: '2026-12-12',
+    amount: 1,
+    method: 'cash',
+    allocations: [{ invoice_id: invoice.result.id, amount: 1 }],
+  }, clock);
+  assert.equal(customerDetail(advance.ledger, customer.result.id, clock.today).summary.outstanding, -1);
+});
+
+test('a payment above the debt is kept as advance', () => {
+  const customer = saveCustomer(emptyLedger(), { fullName: 'Ana Berisha', phone: '044111222' }, clock);
+  const invoice = createInvoice(customer.ledger, {
+    customerId: customer.result.id,
+    purchaseDate: '2026-12-01',
+    items: [{ description: 'Parts', quantity: 1, unit_price: 99 }],
+  }, clock);
+  const payment = recordPayment(invoice.ledger, {
+    customerId: customer.result.id,
+    paymentDate: '2026-12-12',
+    amount: 100,
+    method: 'cash',
+    allocations: [{ invoice_id: invoice.result.id, amount: 100 }],
+  }, clock);
+  assert.equal(customerDetail(payment.ledger, customer.result.id, clock.today).summary.outstanding, -1);
+  const next = createInvoice(payment.ledger, {
+    customerId: customer.result.id,
+    purchaseDate: '2026-12-13',
+    items: [{ description: 'Oil', quantity: 1, unit_price: 10 }],
+  }, clock);
+  assert.equal(customerDetail(next.ledger, customer.result.id, clock.today).summary.outstanding, 9);
 });
 
 test('splits one payment across invoices and restores a balance after reversal', () => {
