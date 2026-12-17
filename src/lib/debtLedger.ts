@@ -266,7 +266,7 @@ function replaceItems(ledger: Ledger, invoiceId: string, rawItems: { description
     const sku = blank(raw.sku);
     const quantity = roundQty(Number(raw.quantity ?? 0));
     const unitPrice = roundMoney(Number(raw.unit_price ?? -1));
-    if (description.length < 1 || description.length > 300) throw new DebtRuleError('VALIDATION: Each product needs a description');
+    if (description.length < 1) throw new DebtRuleError('VALIDATION: Each product needs a description');
     if (!(quantity > 0)) throw new DebtRuleError('VALIDATION: Quantity must be greater than zero');
     if (unitPrice < 0) throw new DebtRuleError('VALIDATION: Price cannot be negative');
     const lineTotal = roundMoney(quantity * unitPrice);

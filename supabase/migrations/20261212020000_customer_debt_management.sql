@@ -552,7 +552,7 @@ BEGIN
     sku := NULLIF(btrim(COALESCE(item->>'sku', '')), '');
     quantity := round(COALESCE((item->>'quantity')::numeric, 0), 3);
     unit_price := round(COALESCE((item->>'unit_price')::numeric, -1), 2);
-    IF char_length(description) < 1 OR char_length(description) > 300 THEN
+    IF char_length(description) < 1 THEN
       RAISE EXCEPTION 'VALIDATION: Each product needs a description';
     END IF;
     IF quantity <= 0 THEN

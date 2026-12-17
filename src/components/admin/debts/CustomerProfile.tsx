@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { CustomerForm } from '@/components/admin/debts/CustomerForm';
 import { methodLabel, type DebtCopy } from '@/lib/debtCopy';
@@ -67,6 +68,7 @@ export function CustomerProfile({ copy, customerId }: { copy: DebtCopy; customer
       date: invoice.purchase_date,
       kind: 'purchase' as const,
       title: invoice.items[0]?.description || invoice.description,
+      invoiceNumber: invoice.invoice_number,
       amount: Number(invoice.total_amount),
       remove: invoice.amount_paid <= 0 ? invoice.id : null,
     })),
@@ -117,10 +119,13 @@ export function CustomerProfile({ copy, customerId }: { copy: DebtCopy; customer
         <h3 className="text-sm font-medium">{copy.history}</h3>
         {history.length === 0 ? <p className="text-sm text-muted-foreground">{copy.noInvoices}</p> : null}
         {history.map((entry) => (
-          <div key={entry.id} className="flex items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
-            <div>
-              <p className="font-medium">{entry.title}</p>
-              <p className="text-xs text-muted-foreground">{entry.date} · {entry.kind === 'purchase' ? copy.historyPurchase : copy.historyPayment}</p>
+          <div key={entry.id} className="flex items-start justify-between gap-3 rounded-lg border bg-card px-4 py-3">
+            <div className="min-w-0">
+              <p className="whitespace-pre-wrap break-words font-medium">{entry.title}</p>
+              <p className="text-xs text-muted-foreground">
+                {entry.date} · {entry.kind === 'purchase' ? copy.historyPurchase : copy.historyPayment}
+                {entry.kind === 'purchase' && entry.invoiceNumber ? ` · ${entry.invoiceNumber}` : ''}
+              </p>
             </div>
             <div className="text-right">
               <p className={entry.kind === 'payment' ? 'font-semibold text-green-700' : 'font-semibold'}>
@@ -226,18 +231,20 @@ function PurchaseDialog({
 }) {
   const [date, setDate] = useState(isoDate(new Date()));
   const [what, setWhat] = useState('');
+  const [invoiceNumber, setInvoiceNumber] = useState('');
   const [amount, setAmount] = useState('');
 
   useEffect(() => {
     if (!open) return;
     setDate(isoDate(new Date()));
     setWhat('');
+    setInvoiceNumber('');
     setAmount('');
   }, [open]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader><DialogTitle>{copy.addPurchase}</DialogTitle></DialogHeader>
         <form
           className="space-y-3"
@@ -246,7 +253,7 @@ function PurchaseDialog({
             const price = roundMoney(Number(amount));
             if (!(price > 0)) return;
             onSubmit({
-              invoiceNumber: '',
+              invoiceNumber: invoiceNumber.trim(),
               purchaseDate: date,
               dueDate: '',
               description: what.trim(),
@@ -257,7 +264,11 @@ function PurchaseDialog({
         >
           <div className="space-y-1">
             <Label htmlFor="debt-what">{copy.whatBought}</Label>
-            <Input id="debt-what" value={what} required onChange={(event) => setWhat(event.target.value)} />
+            <Textarea id="debt-what" value={what} required rows={4} className="min-h-24 resize-y" onChange={(event) => setWhat(event.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="debt-invoice-number">{copy.invoiceNumber} ({copy.optional})</Label>
+            <Input id="debt-invoice-number" value={invoiceNumber} onChange={(event) => setInvoiceNumber(event.target.value)} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">

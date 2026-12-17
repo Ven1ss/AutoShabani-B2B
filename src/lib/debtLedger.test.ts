@@ -172,3 +172,22 @@ test('keeps history when a customer is archived', () => {
   assert.equal(stored.total, 1);
   assert.equal(stored.rows[0].outstanding, 40);
 });
+
+test('keeps a long purchase note and an optional invoice number', () => {
+  const customer = saveCustomer(emptyLedger(), { fullName: 'Ana Berisha', phone: '044111222' }, clock);
+  const note = 'Filtra '.repeat(80);
+  const invoice = createInvoice(customer.ledger, {
+    customerId: customer.result.id,
+    invoiceNumber: 'F-44',
+    purchaseDate: '2026-12-12',
+    items: [{ description: note, quantity: 1, unit_price: 12 }],
+  }, clock);
+  assert.equal(invoice.result.invoice_number, 'F-44');
+  assert.equal(invoice.result.items[0].description, note.trim());
+  const blank = createInvoice(invoice.ledger, {
+    customerId: customer.result.id,
+    purchaseDate: '2026-12-12',
+    items: [{ description: 'Pa numer', quantity: 1, unit_price: 5 }],
+  }, clock);
+  assert.match(blank.result.invoice_number, /^INV-2026-/);
+});
