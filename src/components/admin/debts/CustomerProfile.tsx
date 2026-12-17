@@ -88,6 +88,8 @@ export function CustomerProfile({ copy, customerId }: { copy: DebtCopy; customer
           <div>
             <h2 className="text-2xl font-semibold">{customer.full_name}</h2>
             <p className="text-sm text-muted-foreground">{customer.phone}</p>
+            {customer.company_name ? <p className="text-sm text-muted-foreground">{customer.company_name}</p> : null}
+            {customer.address ? <p className="text-sm text-muted-foreground">{customer.address}</p> : null}
             {customer.notes ? <p className="mt-1 text-sm text-muted-foreground">{customer.notes}</p> : null}
           </div>
           <Button type="button" variant="outline" size="sm" onClick={() => setEditOpen(true)}>{copy.editCustomer}</Button>
